@@ -20,6 +20,9 @@ export const envSchema = z.object({
   MONGODB_DB: z.string().trim().min(1).default("pixelmart"),
   BETTER_AUTH_SECRET: z.string().min(32).optional(),
 
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+
   STRIPE_SECRET_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
   STRIPE_SUCCESS_URL: z.string().optional(),
@@ -61,10 +64,7 @@ export function loadEnv(): Env {
 }
 
 /** Fails fast when a required secret/config value is missing. */
-export function requireEnv<K extends keyof Env>(
-  key: K,
-  env: Env = loadEnv(),
-): NonNullable<Env[K]> {
+export function requireEnv<K extends keyof Env>(key: K, env: Env = loadEnv()): NonNullable<Env[K]> {
   const value = env[key];
   if (value === undefined || value === "") {
     throw new AppError(

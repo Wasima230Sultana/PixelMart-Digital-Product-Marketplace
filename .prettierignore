@@ -1,0 +1,11 @@
+AGENTS.md
+node_modules
+dist
+.next
+out
+coverage
+package-lock.json
+.env
+.env.*
+!.env.example
+next-env.d.ts
