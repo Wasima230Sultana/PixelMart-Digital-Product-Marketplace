@@ -1,7 +1,8 @@
 import { resolve } from "node:path";
 import dotenv from "dotenv";
 import { z } from "zod";
-import { AppError, ERROR_CODES } from "../lib/errors.js";
+import { ERROR_CODES } from "@pixelmart/shared";
+import { AppError } from "../lib/errors.js";
 
 // Load the repository-root .env first, then allow a workspace-local override.
 dotenv.config({ path: resolve(process.cwd(), "../../.env") });

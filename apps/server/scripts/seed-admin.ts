@@ -10,6 +10,7 @@
  */
 import { adminSeedSchema } from "@pixelmart/shared";
 import { getAuth } from "../src/auth/auth.js";
+import { decideSeedAction } from "../src/auth/seed-policy.js";
 import { loadEnv, requireEnv } from "../src/config/env.js";
 import { logger } from "../src/lib/logger.js";
 import { closeMongo, connectMongo } from "../src/lib/mongo.js";
@@ -27,11 +28,12 @@ async function main(): Promise<void> {
   await connectMongo();
 
   const existing = await usersRepository.findByEmail(email);
-  if (existing) {
-    if (existing.role === "admin") {
-      logger.info({ email }, "Admin already exists — no changes made");
-      return;
-    }
+  const action = decideSeedAction(existing?.role);
+  if (action === "noop") {
+    logger.info({ email }, "Admin already exists — no changes made");
+    return;
+  }
+  if (action === "abort") {
     throw new Error(
       "ADMIN_EMAIL already belongs to a non-admin account. Choose a different email; this script never promotes existing users.",
     );

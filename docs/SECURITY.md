@@ -4,7 +4,7 @@
 
 1. Registration/login is handled by Better Auth mounted in Express, using its MongoDB adapter and its own auth collections.
 2. The `databaseHooks.user.create.after` hook creates an application `users` document with `role: 'buyer'`.
-3. Better Auth (JWT plugin) issues a signed JWT and exposes a JWKS endpoint.
+3. Better Auth (JWT plugin) issues a signed JWT and exposes a JWKS endpoint at `/api/auth/jwks`. Signing is explicitly pinned to **RS256** (the plugin default is EdDSA); `iss` is `BETTER_AUTH_URL`, `aud` is `APP_URL`, tokens expire in 15 minutes. Keys rotate every 30 days with a 7-day grace period and live in a Better Auth-managed `jwks` collection.
 4. The client sends the JWT as a Bearer token on protected requests.
 
 ## JWT verification flow

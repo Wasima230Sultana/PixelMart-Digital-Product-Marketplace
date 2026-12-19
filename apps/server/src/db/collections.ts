@@ -32,9 +32,7 @@ interface Collections {
 }
 
 export function collection<K extends keyof Collections>(name: K): Collections[K] {
-  return getDb().collection<Collections[K] extends Collection<infer T> ? T : never>(
-    name,
-  ) as Collections[K];
+  return getDb().collection(name) as unknown as Collections[K];
 }
 
 /** Idempotent index creation; called once on server startup. */

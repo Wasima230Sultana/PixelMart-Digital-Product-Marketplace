@@ -4,7 +4,7 @@
 
 **Exactly six application collections:** `users`, `products`, `categories`, `sellerApplications`, `orders`, `reviews`.
 
-Better Auth owns **separate** authentication collections (`user`, `session`, `account`, `verification`). GridFS is **forbidden** — it would add `fs.files` and `fs.chunks`. Digital files live in Cloudflare R2; public images live in Cloudinary; MongoDB stores identifiers and public image URLs only.
+Better Auth owns **separate** authentication collections (`user`, `session`, `account`, `verification`, plus `jwks` for the JWT plugin's signing keys). These are auth infrastructure, not application collections. GridFS is **forbidden** — it would add `fs.files` and `fs.chunks`. Digital files live in Cloudflare R2; public images live in Cloudinary; MongoDB stores identifiers and public image URLs only.
 
 ---
 

@@ -1,5 +1,6 @@
+import type { OrderStatus } from "@pixelmart/shared";
 import { collection } from "../db/collections.js";
-import type { OrderDocument, OrderStatus } from "../db/documents.js";
+import type { OrderDocument } from "../db/documents.js";
 import { buildPurchaseKey } from "@pixelmart/shared";
 import { toObjectId } from "../lib/ids.js";
 

@@ -6,29 +6,32 @@ import { getDb } from "../lib/mongo.js";
 import { requireEnv, loadEnv } from "../config/env.js";
 import { usersRepository } from "../repositories/users.repository.js";
 
-type AuthInstance = ReturnType<typeof betterAuth>;
-
-let instance: AuthInstance | undefined;
-
-/**
- * Better Auth lives inside the Express app. It owns its own auth collections;
- * the application `users` collection is created via a database hook and is the
- * authoritative source of role and status.
- */
-export function getAuth(): AuthInstance {
-  if (instance) return instance;
-
+function buildAuth() {
   const env = loadEnv();
   const secret = requireEnv("BETTER_AUTH_SECRET", env);
   const baseURL = requireEnv("BETTER_AUTH_URL", env);
 
-  instance = betterAuth({
+  return betterAuth({
     database: mongodbAdapter(getDb()),
     secret,
     baseURL,
     trustedOrigins: [env.APP_URL, env.CORS_ORIGIN],
     emailAndPassword: { enabled: true },
-    plugins: [jwt()],
+    plugins: [
+      jwt({
+        // Match the documented RS256 allowlist (plugin default is EdDSA).
+        jwks: {
+          keyPairConfig: { alg: "RS256" },
+          rotationInterval: 30 * 24 * 60 * 60,
+          gracePeriod: 7 * 24 * 60 * 60,
+        },
+        jwt: {
+          issuer: baseURL,
+          audience: env.APP_URL,
+          expiresIn: "15m",
+        },
+      }),
+    ],
     databaseHooks: {
       user: {
         create: {
@@ -53,6 +56,18 @@ export function getAuth(): AuthInstance {
       },
     },
   });
+}
 
+type AuthInstance = ReturnType<typeof buildAuth>;
+
+let instance: AuthInstance | undefined;
+
+/**
+ * Better Auth lives inside the Express app. It owns its own auth collections;
+ * the application `users` collection is created via a database hook and is the
+ * authoritative source of role and status.
+ */
+export function getAuth(): AuthInstance {
+  if (!instance) instance = buildAuth();
   return instance;
 }
