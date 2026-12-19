@@ -20,5 +20,13 @@
   },
   "engines": {
     "node": ">=20"
+  },
+  "dependencies": {
+    "@better-auth/mongo-adapter": "^1.7.31",
+    "better-auth": "^1.7.31",
+    "mongodb": "^7.10.1"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
   }
 }
