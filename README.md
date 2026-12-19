@@ -1,0 +1,60 @@
+# PixelMart
+
+Production-ready, multi-vendor marketplace for **digital products**, built with Next.js App Router, Express, MongoDB, Better Auth, Stripe, Cloudflare R2, Cloudinary, Gemini, and Framer Motion.
+
+## Documentation
+
+Start here, then open the detailed docs:
+
+- [SRS](docs/SRS.md) — scope, actors, constraints, locked decisions
+- [Functional requirements](docs/FUNCTIONAL-REQUIREMENTS.md) — numbered requirements by phase
+- [Non-functional requirements](docs/NON-FUNCTIONAL-REQUIREMENTS.md) — quality targets
+- [Database](docs/DATABASE.md) — the **exactly six** application collections, indexes, aggregations
+- [API](docs/API.md) — endpoints, permissions, auth/payment/file flows
+- [Architecture](docs/ARCHITECTURE.md) — topology, layering, trust model
+- [Roadmap](docs/DEVELOPMENT-ROADMAP.md) — phases and feature dependencies
+- [Security](docs/SECURITY.md) — auth, JWT/JWKS, RBAC, ownership, payments, files
+- [Testing](docs/TESTING.md) — test layers and quality gates
+- [Deployment](docs/DEPLOYMENT.md) — environments, build, CI/CD, env vars
+
+## Repository layout
+
+```
+apps/web          Next.js App Router client (Tailwind + shadcn/ui + Framer Motion)
+apps/server       Express API (auth, RBAC, payments, storage, AI)
+packages/shared   Shared types, Zod schemas, role/permission constants
+docs              The ten design documents
+```
+
+We use **npm workspaces** (no extra package manager required).
+
+## Getting started
+
+```bash
+npm install                  # install every workspace at once
+npm run typecheck            # verify TypeScript (must be clean)
+npm test                     # run unit tests
+npm run dev:server           # API at http://localhost:4000
+npm run dev:web              # site at http://localhost:3000
+```
+
+Copy `.env.example` to `.env` and fill in real values before starting the server. Never commit `.env`.
+
+Create the first admin **once, manually**:
+
+```bash
+# set ADMIN_NAME / ADMIN_EMAIL / ADMIN_PASSWORD in .env first
+npm run seed:admin
+```
+
+The seed is idempotent and will never overwrite an existing admin password or promote an existing non-admin account.
+
+## Current status
+
+**Phases 0 and 1** are implemented: workspace/tooling foundation, documentation, validated env config, error/logging infrastructure, the six collection schemas and indexes, repositories, Better Auth wiring with JWKS, and the manual admin seed script.
+
+Later phases (auth middleware & UI, categories & applications, products, payments, downloads & reviews, dashboards & AI, hardening, deployment) are **not yet implemented** and require approval before starting.
+
+## Rules reminder
+
+Exactly three roles (admin, seller, buyer) and exactly six application collections. No dummy dashboard data. No frontend secrets. No feature considered complete without passing tests.

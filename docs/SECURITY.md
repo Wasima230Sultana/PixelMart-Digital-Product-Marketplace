@@ -1,0 +1,65 @@
+# Security Design — PixelMart
+
+## Authentication flow
+
+1. Registration/login is handled by Better Auth mounted in Express, using its MongoDB adapter and its own auth collections.
+2. The `databaseHooks.user.create.after` hook creates an application `users` document with `role: 'buyer'`.
+3. Better Auth (JWT plugin) issues a signed JWT and exposes a JWKS endpoint.
+4. The client sends the JWT as a Bearer token on protected requests.
+
+## JWT verification flow
+
+1. Fetch JWKS (cached; refresh on unknown `kid`).
+2. Allowlist algorithms (RS256); reject `none` and asymmetric/symmetric confusion.
+3. Verify signature with the public key matching `kid`.
+4. Validate `exp`, `nbf`, `iss`, `aud`.
+5. Extract `authUserId`, load `users` by it, require `status: active`.
+6. Use the **database role** for authorization — token role claims are never authoritative.
+
+## Role & ownership rules
+
+- Exactly three roles: `admin`, `seller`, `buyer`; strictly single-purpose (buyer only buys).
+- Buyer: buy/download/review. Seller: own products only. Admin: moderation and dashboards only.
+- Ownership is enforced in services: products scoped by `sellerId`, orders/reviews by `buyerId`; admin bypass only via explicit role checks.
+- Public endpoints never accept `role`, `status`, or user ids. Zod schemas exclude these fields.
+- Suspended users are blocked at middleware; suspension delists a seller's products.
+
+## Admin seed security
+
+- Script `apps/server/scripts/seed-admin.ts`, run **manually** with `npm run seed:admin`.
+- Credentials come only from `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` environment variables.
+- Creation uses Better Auth's supported server API (`auth.api.signUpEmail`), never a public endpoint.
+- Idempotent: if the email is already an admin → no-op; if it is a non-admin → abort (no silent promotion); existing admin passwords are never overwritten.
+- No Better Auth admin plugin is exposed to the client; no password is logged or placed in frontend code.
+
+## Payment security
+
+- All prices/currency computed server-side from MongoDB; client-supplied prices ignored.
+- Webhook signature verified against the **raw** request body using `express.raw()` mounted before the JSON parser on that route.
+- Idempotency via unique sparse `paymentIntentId` and `checkoutSessionId` indexes, plus the partial unique `purchaseKey` index for `status: paid`.
+- Duplicate paid orders are refunded, never double-fulfilled.
+
+## File security
+
+- Digital files: private R2 bucket; pre-signed PUT for upload and 300-second pre-signed GET for download.
+- MongoDB stores only object keys; no public/permanent file URL is stored or returned.
+- Public images use Cloudinary; only their public URLs are stored.
+- Uploads validate MIME type and size; signed URL endpoints require an authenticated, authorized seller/buyer.
+
+## Threat mitigations
+
+| Threat | Mitigation |
+|---|---|
+| NoSQL injection | Reject `$`-prefixed keys from client input; use typed query builders |
+| Mass assignment | Zod schemas with explicit allowlists; no role/status inputs |
+| JWT forgery / algorithm confusion | JWKS verification, RS256 allowlist, claim validation |
+| Webhook replay | Signature verification + idempotent state transitions + unique indexes |
+| Duplicate purchase | Ownership check at checkout and webhook + partial unique index |
+| Unauthorized download | Entitlement check against paid orders before signing |
+| Credential leakage | Env-only secrets, no `NEXT_PUBLIC_` secrets, no logging of secrets |
+| Brute force | Rate limiting on auth, checkout, and AI endpoints |
+| XSS/CSRF | React escaping, strict CORS allowlist, CSRF strategy for any cookie mode |
+
+## Error handling strategy
+
+Centralized error handler returns a consistent shape with a `requestId`. Known errors map to 400/401/403/404/409/429; unexpected errors return a generic 500 without stack traces. Zod failures return field-level details. All server errors are logged structurally.

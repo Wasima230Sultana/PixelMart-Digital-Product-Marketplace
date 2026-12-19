@@ -1,0 +1,29 @@
+# Testing Strategy — PixelMart
+
+## Tooling
+
+- **Vitest** for unit and integration tests.
+- **Supertest** for API tests (Phase 2+).
+- **Playwright** for E2E critical paths (Phase 9).
+- **mongodb-memory-server** for repository integration tests (Phase 2+, added when needed).
+
+## Layers
+
+1. **Unit tests** — services and pure helpers: ownership checks, price computation, state transitions, `purchaseKey` construction, JWT claim validation helpers, env validation, error formatting. No external services.
+2. **Integration tests** — repositories against a real in-memory MongoDB: unique constraints, partial unique `purchaseKey`, text search, pagination, index behavior.
+3. **API tests** — each endpoint's happy path plus 400/401/403/404/409 responses; auth middleware with signed test tokens; webhook signature verification and replay safety.
+4. **Security tests** — tampered/expired JWT, wrong `kid`, cross-user ownership access, client price tampering, webhook replay, unauthorized download, public sign-up cannot create admin.
+5. **E2E** (Phase 9): signup → apply → admin approve → create product → admin approve → checkout (Stripe test mode / mocked webhook) → download → review → dashboard reflects real numbers.
+6. **Frontend** — React Testing Library for critical components; accessibility checks.
+
+## Current coverage (Phases 0–1)
+
+- `packages/shared`: role constants, `purchaseKey` helper, permission matrix invariants.
+- `apps/server`: env schema validation and error envelope formatting.
+
+## Quality gates
+
+- `npm run typecheck` must pass with zero errors before a phase is complete.
+- `npm test` must pass.
+- No feature is called complete without a test (AGENTS.md rule 11).
+- CI will run typecheck, tests, and build on every pull request.

@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink-950: #070b18;
+  --color-ink-900: #0d1426;
+  --color-ink-800: #16203a;
+  --color-brand-400: #7dd3fc;
+  --color-brand-500: #38bdf8;
+  --color-brand-600: #0ea5e9;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--color-ink-950);
+  color: #e2e8f0;
+  min-height: 100vh;
+}
+
+::selection {
+  background: var(--color-brand-500);
+  color: #070b18;
+}
