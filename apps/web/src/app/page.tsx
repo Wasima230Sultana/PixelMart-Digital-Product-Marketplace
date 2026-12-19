@@ -24,12 +24,10 @@ export default function HomePage(): React.JSX.Element {
     <main>
       <Hero />
       <section id="features" className="mx-auto max-w-6xl px-4 py-20">
-        <h2 className="text-2xl font-semibold text-white sm:text-3xl">
-          Built for trust
-        </h2>
+        <h2 className="text-2xl font-semibold text-white sm:text-3xl">Built for trust</h2>
         <p className="mt-2 max-w-2xl text-slate-400">
-          Phase 0 and 1 of the platform are in place: documentation, secure
-          foundation, six-collection data model, and the manual admin bootstrap.
+          Phase 0 and 1 of the platform are in place: documentation, secure foundation,
+          six-collection data model, and the manual admin bootstrap.
         </p>
         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {FEATURES.map((feature) => (
@@ -38,9 +36,7 @@ export default function HomePage(): React.JSX.Element {
               className="rounded-xl border border-white/10 bg-ink-900 p-5"
             >
               <h3 className="font-medium text-white">{feature.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-slate-400">
-                {feature.body}
-              </p>
+              <p className="mt-2 text-sm leading-relaxed text-slate-400">{feature.body}</p>
             </article>
           ))}
         </div>

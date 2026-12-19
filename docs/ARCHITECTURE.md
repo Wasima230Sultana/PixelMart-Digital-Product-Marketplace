@@ -40,13 +40,13 @@ Client JWT → authMiddleware (JWKS verify + claims + DB user status/role)
 
 ## Storage separation
 
-| Data | Store | Mongo value |
-|---|---|---|
+| Data                      | Store                             | Mongo value            |
+| ------------------------- | --------------------------------- | ---------------------- |
 | Auth credentials/sessions | Better Auth collections (MongoDB) | `authUserId` reference |
-| Profiles/roles | `users` | authoritative document |
-| Public images | Cloudinary | public URL |
-| Digital product files | **Private Cloudflare R2 bucket** | object key only |
-| Downloads | R2 pre-signed URL, 300s TTL | nothing stored |
+| Profiles/roles            | `users`                           | authoritative document |
+| Public images             | Cloudinary                        | public URL             |
+| Digital product files     | **Private Cloudflare R2 bucket**  | object key only        |
+| Downloads                 | R2 pre-signed URL, 300s TTL       | nothing stored         |
 
 ## State machines
 

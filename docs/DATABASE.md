@@ -10,47 +10,47 @@ Better Auth owns **separate** authentication collections (`user`, `session`, `ac
 
 ## 1. `users` (authoritative role/profile store)
 
-| Field | Type | Notes |
-|---|---|---|
-| `_id` | ObjectId | Application user id used in all ownership checks |
-| `authUserId` | string | Better Auth `user.id`; **unique** |
-| `email` | string | **unique**, lowercased |
-| `displayName` | string | From Better Auth name on creation |
-| `avatarUrl?` | string | Cloudinary public URL |
-| `role` | `'admin' \| 'seller' \| 'buyer'` | Strict, single value, server-controlled |
-| `status` | `'active' \| 'suspended' \| 'pending'` | Checked on every request |
-| `sellerProfile?` | `{ storeName, description?, contactEmail, approvedAt? }` | Embedded, no extra collection |
-| `createdAt`, `updatedAt` | Date | |
+| Field                    | Type                                                     | Notes                                            |
+| ------------------------ | -------------------------------------------------------- | ------------------------------------------------ |
+| `_id`                    | ObjectId                                                 | Application user id used in all ownership checks |
+| `authUserId`             | string                                                   | Better Auth `user.id`; **unique**                |
+| `email`                  | string                                                   | **unique**, lowercased                           |
+| `displayName`            | string                                                   | From Better Auth name on creation                |
+| `avatarUrl?`             | string                                                   | Cloudinary public URL                            |
+| `role`                   | `'admin' \| 'seller' \| 'buyer'`                         | Strict, single value, server-controlled          |
+| `status`                 | `'active' \| 'suspended' \| 'pending'`                   | Checked on every request                         |
+| `sellerProfile?`         | `{ storeName, description?, contactEmail, approvedAt? }` | Embedded, no extra collection                    |
+| `createdAt`, `updatedAt` | Date                                                     |                                                  |
 
 Indexes: `authUserId` (unique), `email` (unique), `{ role: 1, status: 1 }`.
 
 ## 2. `categories`
 
-| Field | Type |
-|---|---|
-| `_id` | ObjectId |
+| Field                                                                                                                           | Type     |
+| ------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `_id`                                                                                                                           | ObjectId |
 | `name`, `slug` (unique), `description?`, `parentId?` (self-ref), `imageUrl?` (Cloudinary), `isActive`, `createdAt`, `updatedAt` |
 
 Indexes: `slug` unique, `{ parentId: 1, isActive: 1 }`.
 
 ## 3. `products`
 
-| Field | Type | Notes |
-|---|---|---|
-| `_id` | ObjectId | |
-| `sellerId` | ObjectId → users._id | Ownership scope |
-| `categoryId` | ObjectId → categories._id | |
-| `title`, `slug` (unique), `shortDescription`, `description` | string | |
-| `price` | number | Integer **cents**, USD |
-| `currency` | string | `'USD'` fixed server-side |
-| `coverImageUrl?`, `galleryImageUrls[]` | string | Cloudinary public URLs |
-| `tags[]` | string | |
-| `digitalAsset` | `{ fileKey, fileName, mimeType, sizeBytes }` | `fileKey` is the **R2 object key only** |
-| `status` | `'draft' \| 'pending_review' \| 'approved' \| 'rejected'` | |
-| `rejectionReason?` | string | |
-| `averageRating`, `reviewCount`, `salesCount` | number | Derived/updated by services |
-| `isActive` | boolean | Soft delete / suspension delist |
-| `createdAt`, `updatedAt`, `publishedAt?` | Date | |
+| Field                                                       | Type                                                      | Notes                                   |
+| ----------------------------------------------------------- | --------------------------------------------------------- | --------------------------------------- |
+| `_id`                                                       | ObjectId                                                  |                                         |
+| `sellerId`                                                  | ObjectId → users._id                                      | Ownership scope                         |
+| `categoryId`                                                | ObjectId → categories._id                                 |                                         |
+| `title`, `slug` (unique), `shortDescription`, `description` | string                                                    |                                         |
+| `price`                                                     | number                                                    | Integer **cents**, USD                  |
+| `currency`                                                  | string                                                    | `'USD'` fixed server-side               |
+| `coverImageUrl?`, `galleryImageUrls[]`                      | string                                                    | Cloudinary public URLs                  |
+| `tags[]`                                                    | string                                                    |                                         |
+| `digitalAsset`                                              | `{ fileKey, fileName, mimeType, sizeBytes }`              | `fileKey` is the **R2 object key only** |
+| `status`                                                    | `'draft' \| 'pending_review' \| 'approved' \| 'rejected'` |                                         |
+| `rejectionReason?`                                          | string                                                    |                                         |
+| `averageRating`, `reviewCount`, `salesCount`                | number                                                    | Derived/updated by services             |
+| `isActive`                                                  | boolean                                                   | Soft delete / suspension delist         |
+| `createdAt`, `updatedAt`, `publishedAt?`                    | Date                                                      |                                         |
 
 Indexes: `slug` unique; text index `{ title: 'text', description: 'text', tags: 'text' }`; `{ status: 1, isActive: 1, categoryId: 1 }`; `{ sellerId: 1 }`; `{ price: 1 }`; `{ salesCount: -1 }`; `{ averageRating: -1 }`.
 
@@ -62,20 +62,21 @@ Indexes: `userId` unique, `{ status: 1, submittedAt: -1 }`.
 
 ## 5. `orders`
 
-| Field | Type | Notes |
-|---|---|---|
-| `_id` | ObjectId | |
-| `orderNumber` | string | Unique, human-readable |
-| `buyerId` | ObjectId → users._id | Ownership scope |
-| `items[]` | `{ productId, sellerId, title, price, currency, fileName }` | Embedded snapshot |
-| `subtotal`, `total`, `currency` | number, number, `'USD'` | Server-computed |
-| `status` | `'pending_payment' \| 'paid' \| 'failed' \| 'refunded'` | |
-| `paymentProvider` | `'stripe'` | |
-| `paymentIntentId?`, `checkoutSessionId?` | string | Unique sparse — webhook idempotency |
-| `purchaseKey` | string | `${buyerId}:${productId}` — see below |
-| `paidAt?`, `createdAt`, `updatedAt` | Date | |
+| Field                                    | Type                                                        | Notes                                 |
+| ---------------------------------------- | ----------------------------------------------------------- | ------------------------------------- |
+| `_id`                                    | ObjectId                                                    |                                       |
+| `orderNumber`                            | string                                                      | Unique, human-readable                |
+| `buyerId`                                | ObjectId → users._id                                        | Ownership scope                       |
+| `items[]`                                | `{ productId, sellerId, title, price, currency, fileName }` | Embedded snapshot                     |
+| `subtotal`, `total`, `currency`          | number, number, `'USD'`                                     | Server-computed                       |
+| `status`                                 | `'pending_payment' \| 'paid' \| 'failed' \| 'refunded'`     |                                       |
+| `paymentProvider`                        | `'stripe'`                                                  |                                       |
+| `paymentIntentId?`, `checkoutSessionId?` | string                                                      | Unique sparse — webhook idempotency   |
+| `purchaseKey`                            | string                                                      | `${buyerId}:${productId}` — see below |
+| `paidAt?`, `createdAt`, `updatedAt`      | Date                                                        |                                       |
 
 Indexes:
+
 - `orderNumber` unique
 - `paymentIntentId` unique sparse
 - `checkoutSessionId` unique sparse
@@ -103,6 +104,7 @@ products 1──* reviews
 orders 1──* reviews          (verified purchase)
 products *──* orders         (embedded items[])
 ```
+
 Referential integrity is enforced in the service layer, not by MongoDB.
 
 ## Aggregation requirements (no dummy data)

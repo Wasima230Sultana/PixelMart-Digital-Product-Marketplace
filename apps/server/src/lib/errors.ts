@@ -6,12 +6,7 @@ export class AppError extends Error {
   public readonly code: string;
   public readonly details?: unknown;
 
-  constructor(
-    statusCode: number,
-    code: ErrorCode | string,
-    message: string,
-    details?: unknown,
-  ) {
+  constructor(statusCode: number, code: ErrorCode | string, message: string, details?: unknown) {
     super(message);
     this.name = "AppError";
     this.statusCode = statusCode;
@@ -20,10 +15,7 @@ export class AppError extends Error {
   }
 }
 
-export const badRequest = (
-  message: string,
-  details?: unknown,
-): AppError =>
+export const badRequest = (message: string, details?: unknown): AppError =>
   new AppError(400, ERROR_CODES.VALIDATION_ERROR, message, details);
 export const unauthorized = (message = "Authentication required"): AppError =>
   new AppError(401, ERROR_CODES.UNAUTHORIZED, message);

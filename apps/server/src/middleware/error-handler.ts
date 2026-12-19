@@ -4,8 +4,7 @@ import { toErrorEnvelope } from "../lib/errors.js";
 import { logger } from "../lib/logger.js";
 
 export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
-  const requestId =
-    typeof res.locals.requestId === "string" ? res.locals.requestId : "unknown";
+  const requestId = typeof res.locals.requestId === "string" ? res.locals.requestId : "unknown";
   const { status, body } = toErrorEnvelope(err, requestId);
 
   const logPayload = {
@@ -26,8 +25,7 @@ export function notFoundHandler(
   req: import("express").Request,
   res: import("express").Response,
 ): void {
-  const requestId =
-    typeof res.locals.requestId === "string" ? res.locals.requestId : "unknown";
+  const requestId = typeof res.locals.requestId === "string" ? res.locals.requestId : "unknown";
   res.status(404).json({
     error: {
       code: ERROR_CODES.NOT_FOUND,

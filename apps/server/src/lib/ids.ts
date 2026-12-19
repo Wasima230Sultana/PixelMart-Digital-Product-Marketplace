@@ -4,11 +4,7 @@ import { AppError } from "./errors.js";
 
 export function toObjectId(id: string): ObjectId {
   if (!ObjectId.isValid(id)) {
-    throw new AppError(
-      400,
-      ERROR_CODES.VALIDATION_ERROR,
-      "Invalid resource id",
-    );
+    throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, "Invalid resource id");
   }
   return new ObjectId(id);
 }

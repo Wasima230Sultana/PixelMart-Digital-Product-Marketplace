@@ -19,8 +19,7 @@ export const APPLICATION_COLLECTIONS = [
   "reviews",
 ] as const;
 
-export type ApplicationCollectionName =
-  (typeof APPLICATION_COLLECTIONS)[number];
+export type ApplicationCollectionName = (typeof APPLICATION_COLLECTIONS)[number];
 
 interface Collections {
   users: Collection<UserDocument>;
@@ -65,10 +64,7 @@ export async function createIndexes(): Promise<void> {
   const orders = collection("orders");
   await orders.createIndex({ orderNumber: 1 }, { unique: true });
   await orders.createIndex({ paymentIntentId: 1 }, { unique: true, sparse: true });
-  await orders.createIndex(
-    { checkoutSessionId: 1 },
-    { unique: true, sparse: true },
-  );
+  await orders.createIndex({ checkoutSessionId: 1 }, { unique: true, sparse: true });
   await orders.createIndex({
     buyerId: 1,
     status: 1,
@@ -86,9 +82,6 @@ export async function createIndexes(): Promise<void> {
   );
 
   const reviews = collection("reviews");
-  await reviews.createIndex(
-    { productId: 1, buyerId: 1 },
-    { unique: true },
-  );
+  await reviews.createIndex({ productId: 1, buyerId: 1 }, { unique: true });
   await reviews.createIndex({ productId: 1, status: 1 });
 }

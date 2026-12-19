@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  buildPurchaseKey,
-  centsToUsd,
-  formatUsd,
-  isProductOwnedBy,
-} from "./ownership.js";
+import { buildPurchaseKey, centsToUsd, formatUsd, isProductOwnedBy } from "./ownership.js";
 
 const buyerId = "507f1f77bcf86cd799439011";
 const productId = "507f1f77bcf86cd799439012";
@@ -33,23 +28,15 @@ describe("isProductOwnedBy", () => {
   it("rejects pending, failed and refunded orders", () => {
     for (const status of ["pending_payment", "failed", "refunded"]) {
       expect(
-        isProductOwnedBy(
-          { buyerId, status, items: [{ productId }] },
-          buyerId,
-          productId,
-        ),
+        isProductOwnedBy({ buyerId, status, items: [{ productId }] }, buyerId, productId),
       ).toBe(false);
     }
   });
 
   it("rejects another buyer and another product", () => {
     const paid = { buyerId, status: "paid", items: [{ productId }] };
-    expect(
-      isProductOwnedBy(paid, "507f1f77bcf86cd799439099", productId),
-    ).toBe(false);
-    expect(
-      isProductOwnedBy(paid, buyerId, "507f1f77bcf86cd799439099"),
-    ).toBe(false);
+    expect(isProductOwnedBy(paid, "507f1f77bcf86cd799439099", productId)).toBe(false);
+    expect(isProductOwnedBy(paid, buyerId, "507f1f77bcf86cd799439099")).toBe(false);
   });
 });
 

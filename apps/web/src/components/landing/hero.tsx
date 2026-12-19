@@ -23,8 +23,7 @@ export function Hero(): React.JSX.Element {
           transition={{ duration: 0.5, delay: 0.1 }}
           className="max-w-3xl text-4xl font-bold leading-tight tracking-tight text-white sm:text-6xl"
         >
-          Digital products, delivered{" "}
-          <span className="text-brand-400">securely</span>.
+          Digital products, delivered <span className="text-brand-400">securely</span>.
         </motion.h1>
 
         <motion.p
@@ -33,9 +32,8 @@ export function Hero(): React.JSX.Element {
           transition={{ duration: 0.5, delay: 0.2 }}
           className="max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg"
         >
-          Discover templates, software, and creative assets from verified
-          sellers. Verified payments, private downloads, and a marketplace built
-          with security at its core.
+          Discover templates, software, and creative assets from verified sellers. Verified
+          payments, private downloads, and a marketplace built with security at its core.
         </motion.p>
 
         <motion.div

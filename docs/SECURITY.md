@@ -48,17 +48,17 @@
 
 ## Threat mitigations
 
-| Threat | Mitigation |
-|---|---|
-| NoSQL injection | Reject `$`-prefixed keys from client input; use typed query builders |
-| Mass assignment | Zod schemas with explicit allowlists; no role/status inputs |
-| JWT forgery / algorithm confusion | JWKS verification, RS256 allowlist, claim validation |
-| Webhook replay | Signature verification + idempotent state transitions + unique indexes |
-| Duplicate purchase | Ownership check at checkout and webhook + partial unique index |
-| Unauthorized download | Entitlement check against paid orders before signing |
-| Credential leakage | Env-only secrets, no `NEXT_PUBLIC_` secrets, no logging of secrets |
-| Brute force | Rate limiting on auth, checkout, and AI endpoints |
-| XSS/CSRF | React escaping, strict CORS allowlist, CSRF strategy for any cookie mode |
+| Threat                            | Mitigation                                                               |
+| --------------------------------- | ------------------------------------------------------------------------ |
+| NoSQL injection                   | Reject `$`-prefixed keys from client input; use typed query builders     |
+| Mass assignment                   | Zod schemas with explicit allowlists; no role/status inputs              |
+| JWT forgery / algorithm confusion | JWKS verification, RS256 allowlist, claim validation                     |
+| Webhook replay                    | Signature verification + idempotent state transitions + unique indexes   |
+| Duplicate purchase                | Ownership check at checkout and webhook + partial unique index           |
+| Unauthorized download             | Entitlement check against paid orders before signing                     |
+| Credential leakage                | Env-only secrets, no `NEXT_PUBLIC_` secrets, no logging of secrets       |
+| Brute force                       | Rate limiting on auth, checkout, and AI endpoints                        |
+| XSS/CSRF                          | React escaping, strict CORS allowlist, CSRF strategy for any cookie mode |
 
 ## Error handling strategy
 

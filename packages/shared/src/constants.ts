@@ -5,20 +5,10 @@ export type Role = (typeof ROLES)[number];
 export const USER_STATUSES = ["active", "suspended", "pending"] as const;
 export type UserStatus = (typeof USER_STATUSES)[number];
 
-export const PRODUCT_STATUSES = [
-  "draft",
-  "pending_review",
-  "approved",
-  "rejected",
-] as const;
+export const PRODUCT_STATUSES = ["draft", "pending_review", "approved", "rejected"] as const;
 export type ProductStatus = (typeof PRODUCT_STATUSES)[number];
 
-export const ORDER_STATUSES = [
-  "pending_payment",
-  "paid",
-  "failed",
-  "refunded",
-] as const;
+export const ORDER_STATUSES = ["pending_payment", "paid", "failed", "refunded"] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 export const APPLICATION_STATUSES = ["pending", "approved", "rejected"] as const;
@@ -29,13 +19,7 @@ export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
 
 export const CURRENCY = "USD" as const;
 
-export const SORT_OPTIONS = [
-  "price_asc",
-  "price_desc",
-  "newest",
-  "rating",
-  "bestseller",
-] as const;
+export const SORT_OPTIONS = ["price_asc", "price_desc", "newest", "rating", "bestseller"] as const;
 export type SortOption = (typeof SORT_OPTIONS)[number];
 
 export const PERMISSIONS = [

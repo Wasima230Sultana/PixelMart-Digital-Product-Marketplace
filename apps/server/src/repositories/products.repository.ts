@@ -24,10 +24,7 @@ export const productsRepository = {
     return document;
   },
 
-  async updateById(
-    id: string,
-    patch: Partial<ProductDocument>,
-  ): Promise<boolean> {
+  async updateById(id: string, patch: Partial<ProductDocument>): Promise<boolean> {
     const { _id: _ignored, ...safePatch } = patch;
     void _ignored;
     const result = await collection("products").updateOne(

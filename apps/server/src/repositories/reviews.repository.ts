@@ -26,10 +26,7 @@ export const reviewsRepository = {
     return document;
   },
 
-  async updateById(
-    id: string,
-    patch: Partial<ReviewDocument>,
-  ): Promise<boolean> {
+  async updateById(id: string, patch: Partial<ReviewDocument>): Promise<boolean> {
     const { _id: _ignored, ...safePatch } = patch;
     void _ignored;
     const result = await collection("reviews").updateOne(

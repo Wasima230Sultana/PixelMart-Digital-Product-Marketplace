@@ -4,10 +4,7 @@ import { toObjectId } from "../lib/ids.js";
 
 export const categoriesRepository = {
   findAllActive() {
-    return collection("categories")
-      .find({ isActive: true })
-      .sort({ name: 1 })
-      .toArray();
+    return collection("categories").find({ isActive: true }).sort({ name: 1 }).toArray();
   },
 
   findBySlug(slug: string) {
@@ -23,10 +20,7 @@ export const categoriesRepository = {
     return document;
   },
 
-  async updateById(
-    id: string,
-    patch: Partial<CategoryDocument>,
-  ): Promise<boolean> {
+  async updateById(id: string, patch: Partial<CategoryDocument>): Promise<boolean> {
     const { _id: _ignored, ...safePatch } = patch;
     void _ignored;
     const result = await collection("categories").updateOne(

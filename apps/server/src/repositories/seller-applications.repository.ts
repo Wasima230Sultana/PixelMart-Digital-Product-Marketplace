@@ -15,10 +15,7 @@ export const sellerApplicationsRepository = {
 
   findAll(status?: SellerApplicationDocument["status"]) {
     const filter = status ? { status } : {};
-    return collection("sellerApplications")
-      .find(filter)
-      .sort({ submittedAt: -1 })
-      .toArray();
+    return collection("sellerApplications").find(filter).sort({ submittedAt: -1 }).toArray();
   },
 
   async create(document: SellerApplicationDocument): Promise<SellerApplicationDocument> {
@@ -26,10 +23,7 @@ export const sellerApplicationsRepository = {
     return document;
   },
 
-  async updateById(
-    id: string,
-    patch: Partial<SellerApplicationDocument>,
-  ): Promise<boolean> {
+  async updateById(id: string, patch: Partial<SellerApplicationDocument>): Promise<boolean> {
     const { _id: _ignored, ...safePatch } = patch;
     void _ignored;
     const result = await collection("sellerApplications").updateOne(
