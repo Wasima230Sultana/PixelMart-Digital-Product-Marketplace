@@ -4,7 +4,7 @@ Production-ready, multi-vendor marketplace for **digital products**, built with 
 
 ## Documentation
 
-Start here, then open the detailed docs:
+Start with the [Setup guide](docs/SETUP.md) — it explains every command in beginner-friendly language. Then open the detailed docs:
 
 - [SRS](docs/SRS.md) — scope, actors, constraints, locked decisions
 - [Functional requirements](docs/FUNCTIONAL-REQUIREMENTS.md) — numbered requirements by phase
@@ -32,11 +32,12 @@ We use **npm workspaces** (no extra package manager required).
 
 ```bash
 npm install                  # install every workspace at once
-npm run typecheck            # verify TypeScript (must be clean)
-npm test                     # run unit tests
+npm run verify               # typecheck + lint + format check + tests
 npm run dev:server           # API at http://localhost:4000
 npm run dev:web              # site at http://localhost:3000
 ```
+
+Quality commands: `npm run typecheck`, `npm run lint`, `npm run lint:fix`, `npm run format`, `npm run format:check`, `npm test`, `npm run build`.
 
 Copy `.env.example` to `.env` and fill in real values before starting the server. Never commit `.env`.
 

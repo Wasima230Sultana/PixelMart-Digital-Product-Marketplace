@@ -1,0 +1,124 @@
+# Setup Guide — PixelMart
+
+This guide explains every command in beginner-friendly language. Run commands from the repository root (`C:\Assignment-PH\Assignment-10\PixelMart`) unless stated otherwise.
+
+## 1. Prerequisites
+
+| Tool    | Minimum                 | Check command                           |
+| ------- | ----------------------- | --------------------------------------- |
+| Node.js | 20.19+ (24 recommended) | `node --version`                        |
+| npm     | 10+ (ships with Node)   | `npm --version`                         |
+| Git     | any recent version      | `git --version`                         |
+| MongoDB | 6+ (local or Atlas)     | `mongod --version` if installed locally |
+
+A MongoDB connection is required to start the API. The web client can start without it, but API calls will fail until MongoDB is reachable.
+
+## 2. Install dependencies
+
+```bash
+npm install
+```
+
+This installs every workspace at once: `apps/web`, `apps/server`, and `packages/shared`. It also creates `package-lock.json` — commit that file.
+
+## 3. Configure environment variables
+
+```bash
+copy .env.example .env      # Windows
+# cp .env.example .env      # macOS / Linux
+```
+
+Then edit `.env`. Generate a secure Better Auth secret with:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Paste the result into `BETTER_AUTH_SECRET`. Minimum required values to boot the API:
+
+- `MONGODB_URI` — e.g. `mongodb://127.0.0.1:27017` or an Atlas connection string
+- `MONGODB_DB` — e.g. `pixelmart`
+- `BETTER_AUTH_SECRET` — the 32-byte hex value generated above
+- `BETTER_AUTH_URL` — `http://localhost:4000` locally
+- `APP_URL` — `http://localhost:3000` locally
+- `CORS_ORIGIN` — `http://localhost:3000` locally
+
+> `.env` is git-ignored. Never commit real secrets, and never put a secret in a `NEXT_PUBLIC_` variable.
+
+Optional providers (Stripe, R2, Cloudinary, Gemini, Google login) already have placeholders in `.env.example`. They are not needed until their implementation phases.
+
+## 4. Run the applications
+
+Open two terminals.
+
+**Terminal 1 — API:**
+
+```bash
+npm run dev:server
+```
+
+Starts Express on `http://localhost:4000` with `tsx watch`, so it restarts when you edit a file. On startup it connects to MongoDB and creates the indexes for the six application collections.
+
+Check it:
+
+```bash
+curl http://localhost:4000/health
+```
+
+Expected: `{"status":"ok","mongo":true,...}`.
+
+**Terminal 2 — web client:**
+
+```bash
+npm run dev:web
+```
+
+Starts Next.js on `http://localhost:3000`. Open that URL in a browser.
+
+## 5. Create the initial admin (manual, once)
+
+Set `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in `.env`, then run:
+
+```bash
+npm run seed:admin
+```
+
+The script is idempotent: re-running it changes nothing if the admin already exists, never overwrites an existing admin password, and refuses to promote an existing non-admin account.
+
+## 6. Quality commands
+
+| Command                | What it does                                    |
+| ---------------------- | ----------------------------------------------- |
+| `npm run typecheck`    | Checks TypeScript types in all three workspaces |
+| `npm run lint`         | Runs ESLint across the monorepo                 |
+| `npm run lint:fix`     | Fixes auto-fixable lint issues                  |
+| `npm run format`       | Formats all files with Prettier                 |
+| `npm run format:check` | Fails if any file is not formatted              |
+| `npm test`             | Runs Vitest unit/integration tests              |
+| `npm run verify`       | Runs typecheck, lint, format check, and tests   |
+| `npm run build`        | Production build of the web app                 |
+
+Run `npm run verify` before committing.
+
+## 7. Production-style run
+
+```bash
+npm run build
+npm start --workspace apps/web
+npm run start --workspace apps/server
+```
+
+## 8. Troubleshooting
+
+| Symptom                                                     | Cause / fix                                                                         |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `Missing required environment variable: MONGODB_URI`        | `.env` is missing or not at the repo root. Copy `.env.example`.                     |
+| `Missing required environment variable: BETTER_AUTH_SECRET` | Generate and paste a 32-byte secret (step 3).                                       |
+| `MongoDB is not connected`                                  | Start MongoDB or check `MONGODB_URI`; the API must start after the DB is reachable. |
+| `/health` returns `mongo: false`                            | The DB command failed; verify credentials/network in `MONGODB_URI`.                 |
+| Port already in use                                         | Change `PORT` (API) or use `next dev -p 3001` (web).                                |
+| Prettier check fails                                        | Run `npm run format`, then commit the changes.                                      |
+
+## 9. Current scope
+
+Only the foundation exists: workspace/tooling configuration, documentation, the six-collection data model, repositories, Better Auth with RS256 JWKS, the health endpoint, and the manual admin seed. Business endpoints (products, orders, payments, downloads, reviews, dashboards) are intentionally **not implemented yet** and arrive in later phases.
