@@ -70,6 +70,7 @@ export default function AccountPage() {
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
+  const sessionId = session?.user.id;
   const loading = Boolean(session && !profile && !error);
   const ownedCount = owned && profile && owned.forId === profile.id ? owned.count : null;
 
@@ -80,7 +81,7 @@ export default function AccountPage() {
   // Fetch in a promise callback (not synchronously) so the effect only
   // subscribes to the session and never triggers a cascading render.
   useEffect(() => {
-    if (!session) return;
+    if (!sessionId) return;
     let active = true;
     apiGet<Profile>("/api/me")
       .then((data) => {
@@ -97,7 +98,7 @@ export default function AccountPage() {
     return () => {
       active = false;
     };
-  }, [session?.user.id, reloadKey, router]);
+  }, [sessionId, reloadKey, router]);
 
   useEffect(() => {
     if (profile?.role !== "buyer") return;

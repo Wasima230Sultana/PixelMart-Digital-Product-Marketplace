@@ -1,3 +1,4 @@
+import type { ObjectId } from "mongodb";
 import type { Filter } from "mongodb";
 import { collection } from "../db/collections.js";
 import type { ProductDocument } from "../db/documents.js";
@@ -16,6 +17,12 @@ export const productsRepository = {
     return collection("products")
       .find({ sellerId: toObjectId(sellerId) })
       .sort({ createdAt: -1 })
+      .toArray();
+  },
+
+  findByIds(ids: ObjectId[]) {
+    return collection("products")
+      .find({ _id: { $in: ids } })
       .toArray();
   },
 

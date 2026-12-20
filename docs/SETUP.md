@@ -93,6 +93,16 @@ npm run seed:admin
 
 The script is idempotent: re-running it changes nothing if the admin already exists, never overwrites an existing admin password, and refuses to promote an existing non-admin account.
 
+## 5b. Optional sample catalog (local development only)
+
+With MongoDB running, populate the public UI with a small demo catalog:
+
+```bash
+npm run seed:demo
+```
+
+It adds three categories, three approved sellers, eight products, and a handful of paid orders and verified reviews to the **existing six collections**. Ratings and sales counts are derived from those orders/reviews — no invented dashboard numbers. The script is idempotent and refuses to run when `NODE_ENV=production`. It is never called automatically. Delete the demo rows manually if you want a clean database.
+
 ## 6. Quality commands
 
 | Command                | What it does                                    |
@@ -129,4 +139,4 @@ npm run start --workspace apps/server
 
 ## 9. Current scope
 
-Foundation and Phase 2 auth are done: workspace/tooling, documentation, the six-collection data model, repositories, Better Auth with RS256 JWKS, Google sign-in, role/ownership middleware, `/me`, the auth UI, the health endpoint, and the manual admin seed. Business endpoints (products, orders, payments, downloads, reviews, dashboards) are intentionally **not implemented yet** and arrive in later phases.
+Foundation, Phase 2 auth, and the public storefront are done: workspace/tooling, documentation, the six-collection data model, repositories, Better Auth with RS256 JWKS, Google sign-in, role/ownership middleware, `/me`, the auth UI, the health endpoint, the manual admin seed, read-only public catalog APIs, and the responsive homepage/Explore/Product-detail UI. Seller write endpoints, checkout/payments, downloads, review creation, dashboards and AI are **not implemented yet** and arrive in later phases.

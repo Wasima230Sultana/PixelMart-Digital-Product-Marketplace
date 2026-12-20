@@ -35,6 +35,7 @@ npm install                  # install every workspace at once
 npm run verify               # typecheck + lint + format check + tests
 npm run dev:server           # API at http://localhost:4000
 npm run dev:web              # site at http://localhost:3000
+npm run seed:demo            # optional local sample catalog for the storefront
 ```
 
 Quality commands: `npm run typecheck`, `npm run lint`, `npm run lint:fix`, `npm run format`, `npm run format:check`, `npm test`, `npm run build`.
@@ -57,24 +58,27 @@ The seed is idempotent and will never overwrite an existing admin password or pr
 Phase 2 delivers:
 
 - Email/password registration (always a buyer), login, logout and httpOnly session cookies, plus Google sign-in on both auth pages (one reusable button, same buyer hook).
+- A complete public storefront: responsive navbar/footer, hero search, categories, featured and trending products, featured creators, verified reviews, Explore Products with filters/pagination, and product details — all fed by real read APIs and showing loading/empty/error states.
 - RS256 JWTs from Better Auth's JWT plugin; Express verifies them against JWKS and re-reads role/status from MongoDB on every request.
 - `verifyToken`, `verifyAdmin`, `verifySeller`, `verifyBuyer` and ownership guards; suspended accounts are blocked.
 - Next.js login, register, account (`/me`) and session menu built from reusable shadcn-style components. The browser exchanges its cookie for a JWT and refreshes it after a reload or expiry.
 
-Security tests pass (`npm test`): tampered/expired/`alg: none` tokens, role escalation via token claims or request bodies, blocked accounts, expired and signed-out sessions, reload persistence and ownership checks.
+Security tests pass (`npm test`): tampered/expired/`alg: none` tokens, role escalation via token claims or request bodies, blocked accounts, expired and signed-out sessions, reload persistence and ownership checks. Public API tests cover filtering, visibility rules, highlights, detail data and the dev-only seed.
 
-Later phases (categories & applications, products, payments, downloads & reviews, dashboards & AI, hardening, deployment) are **not yet implemented** and require approval before starting.
+Later phases (seller write endpoints, payments, downloads, review creation, dashboards & AI, hardening, deployment) are **not yet implemented** and require approval before starting.
 
 ### Where authentication lives
 
-| Concern           | File                                                         |
-| ----------------- | ------------------------------------------------------------ |
-| Better Auth setup | `apps/server/src/auth/auth.ts`                               |
-| JWT/JWKS + RBAC   | `apps/server/src/auth/verify.ts`                             |
-| Protected profile | `apps/server/src/routes/me.ts`                               |
-| Ownership guards  | `apps/server/src/lib/ownership.ts`                           |
-| Browser auth      | `apps/web/src/lib/auth-client.ts`, `apps/web/src/lib/api.ts` |
-| Auth screens      | `apps/web/src/components/auth/`                              |
+| Concern            | File                                                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Better Auth setup  | `apps/server/src/auth/auth.ts`                                                                                |
+| JWT/JWKS + RBAC    | `apps/server/src/auth/verify.ts`                                                                              |
+| Protected profile  | `apps/server/src/routes/me.ts`                                                                                |
+| Ownership guards   | `apps/server/src/lib/ownership.ts`                                                                            |
+| Browser auth       | `apps/web/src/lib/auth-client.ts`, `apps/web/src/lib/api.ts`                                                  |
+| Auth screens       | `apps/web/src/components/auth/`                                                                               |
+| Public catalog API | `apps/server/src/services/catalog.service.ts`, `apps/server/src/routes/public.ts`                             |
+| Storefront         | `apps/web/src/components/home/`, `apps/web/src/components/products/`, `apps/web/src/hooks/use-public-data.ts` |
 
 ## Rules reminder
 

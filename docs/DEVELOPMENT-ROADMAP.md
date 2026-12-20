@@ -33,4 +33,4 @@ Auth + users (Phase 2)
 
 ## Current position
 
-Phase 0 and Phase 1 are being implemented. Phase 2 onward awaits approval.
+Phases 0, 1 and 2 are complete (foundation, data layer, auth/RBAC and Google sign-in). The public storefront slice (read-only catalog APIs, homepage, Explore Products, product details) is also implemented with an optional dev-only seed. Seller write endpoints, payments and later phases await approval.

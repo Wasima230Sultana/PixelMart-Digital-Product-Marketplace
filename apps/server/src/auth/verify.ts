@@ -130,6 +130,19 @@ export async function authenticate(req: Request): Promise<AuthenticatedUser> {
   };
 }
 
+/**
+ * For public endpoints that only personalise output (e.g. `isOwned`).
+ * An invalid or absent credential means "anonymous" here — protected
+ * endpoints must still use the strict `verifyToken` path.
+ */
+export async function optionalAuthenticate(req: Request): Promise<AuthenticatedUser | undefined> {
+  try {
+    return await authenticate(req);
+  } catch {
+    return undefined;
+  }
+}
+
 export function verifyToken(req: Request, _res: Response, next: NextFunction): void {
   authenticate(req)
     .then((user) => {

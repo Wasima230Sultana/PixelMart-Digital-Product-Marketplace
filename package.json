@@ -17,6 +17,7 @@
     "format:check": "prettier --check .",
     "verify": "npm run typecheck && npm run lint && npm run format:check && npm test",
     "seed:admin": "npm run seed:admin --workspace apps/server",
+    "seed:demo": "npm run seed:demo --workspace apps/server",
     "dev:server": "npm run dev --workspace apps/server",
     "dev:web": "npm run dev --workspace apps/web"
   },

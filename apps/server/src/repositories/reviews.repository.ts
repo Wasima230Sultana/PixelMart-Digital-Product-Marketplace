@@ -17,6 +17,14 @@ export const reviewsRepository = {
       .toArray();
   },
 
+  findRecentVisible(limit: number) {
+    return collection("reviews")
+      .find({ status: "visible" })
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .toArray();
+  },
+
   findById(id: string) {
     return collection("reviews").findOne({ _id: toObjectId(id) });
   },

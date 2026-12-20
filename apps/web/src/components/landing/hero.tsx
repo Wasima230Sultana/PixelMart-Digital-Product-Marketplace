@@ -1,13 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
+import { HeroSearch } from "@/components/home/hero-search";
 
 export function Hero(): React.JSX.Element {
   return (
     <section className="relative overflow-hidden border-b border-white/10">
       <div className="pointer-events-none absolute -top-40 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-brand-500/20 blur-3xl" />
-      <div className="relative mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 py-24 sm:py-32">
+      <div className="pointer-events-none absolute -right-24 top-32 h-72 w-72 rounded-full bg-indigo-500/10 blur-3xl" />
+      <div className="relative mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 py-20 sm:py-28">
         <motion.span
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
@@ -40,12 +43,26 @@ export function Hero(): React.JSX.Element {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.3 }}
-          className="flex flex-wrap gap-3"
+          className="w-full"
         >
-          <Button size="lg">Browse products</Button>
-          <Button size="lg" variant="outline">
-            Start selling
+          <HeroSearch />
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.4 }}
+          className="flex flex-wrap items-center gap-3"
+        >
+          <Button asChild size="lg">
+            <Link href="/products">Explore products</Link>
           </Button>
+          <Button asChild size="lg" variant="outline">
+            <Link href="/register">Start selling</Link>
+          </Button>
+          <span className="text-xs text-slate-500">
+            No fake listings — every item comes from a verified seller.
+          </span>
         </motion.div>
       </div>
     </section>

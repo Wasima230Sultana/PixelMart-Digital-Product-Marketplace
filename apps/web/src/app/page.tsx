@@ -1,21 +1,26 @@
+import { BadgeCheck, LockKeyhole, Sparkles } from "lucide-react";
+import { CtaSection } from "@/components/home/cta-section";
+import { CategoriesSection } from "@/components/home/categories-section";
+import { FeaturedCreators } from "@/components/home/featured-creators";
+import { ReviewsSection } from "@/components/home/reviews-section";
 import { Hero } from "@/components/landing/hero";
+import { ProductSection } from "@/components/products/product-section";
 
-const FEATURES = [
+const TRUST = [
   {
+    icon: BadgeCheck,
     title: "Verified sellers",
-    body: "Every seller is reviewed by an admin before their products go live.",
+    body: "Every store is reviewed before products go live.",
   },
   {
-    title: "Secure checkout",
-    body: "Prices are computed on the server and payments are verified by signed Stripe webhooks.",
-  },
-  {
+    icon: LockKeyhole,
     title: "Private downloads",
-    body: "Digital files stay in a private bucket and are delivered through short-lived signed URLs.",
+    body: "Files stay in private storage and are served by signed links.",
   },
   {
+    icon: Sparkles,
     title: "Real insights",
-    body: "Dashboards are powered by live MongoDB aggregations — never placeholder numbers.",
+    body: "Ratings and sales come from orders and reviews, not placeholders.",
   },
 ] as const;
 
@@ -23,24 +28,47 @@ export default function HomePage(): React.JSX.Element {
   return (
     <main>
       <Hero />
-      <section id="features" className="mx-auto max-w-6xl px-4 py-20">
-        <h2 className="text-2xl font-semibold text-white sm:text-3xl">Built for trust</h2>
-        <p className="mt-2 max-w-2xl text-slate-400">
-          Phase 0 and 1 of the platform are in place: documentation, secure foundation,
-          six-collection data model, and the manual admin bootstrap.
-        </p>
-        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {FEATURES.map((feature) => (
-            <article
-              key={feature.title}
-              className="rounded-xl border border-white/10 bg-ink-900 p-5"
+
+      <section className="mx-auto max-w-6xl px-4 py-12">
+        <div className="grid gap-4 sm:grid-cols-3">
+          {TRUST.map(({ icon: Icon, title, body }) => (
+            <div
+              key={title}
+              className="flex gap-3 rounded-xl border border-white/10 bg-ink-900/60 p-4"
             >
-              <h3 className="font-medium text-white">{feature.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-slate-400">{feature.body}</p>
-            </article>
+              <Icon className="mt-0.5 h-5 w-5 shrink-0 text-brand-400" />
+              <div>
+                <h2 className="text-sm font-medium text-white">{title}</h2>
+                <p className="mt-1 text-xs leading-relaxed text-slate-400">{body}</p>
+              </div>
+            </div>
           ))}
         </div>
       </section>
+
+      <CategoriesSection />
+
+      <ProductSection
+        kind="featured"
+        eyebrow="Handpicked"
+        title="Featured products"
+        description="Top-rated digital products from trusted sellers."
+        href="/products?sort=rating"
+        linkLabel="See top rated"
+      />
+
+      <ProductSection
+        kind="trending"
+        eyebrow="Popular now"
+        title="Trending products"
+        description="What other buyers are picking up most often."
+        href="/products?sort=bestseller"
+        linkLabel="See bestsellers"
+      />
+
+      <FeaturedCreators />
+      <ReviewsSection />
+      <CtaSection />
     </main>
   );
 }

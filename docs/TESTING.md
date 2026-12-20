@@ -27,6 +27,8 @@
   suspended accounts blocked on both JWT and cookie paths; session survives repeated "reload" requests;
   JWT re-issued from the cookie after a reload; sign-out and expired sessions rejected; ownership at `/api/me`.
 - `apps/server/src/lib/ownership.test.ts`: owner-only access, admin override, entitlement check.
+- `apps/server/src/routes/public.test.ts`: categories with real counts, approved-only product listing, search/price/category filters, invalid query rejected, highlights, product detail with seller/category/reviews, hidden drafts and suspended sellers, creators and recent reviews.
+- `apps/server/scripts/seed-demo.test.ts`: dev seed creates the sample catalog once, is idempotent, and refuses `NODE_ENV=production`.
 
 Run the authentication suite alone with:
 

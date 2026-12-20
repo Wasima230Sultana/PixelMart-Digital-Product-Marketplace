@@ -1,3 +1,4 @@
+import type { ObjectId } from "mongodb";
 import type { Role } from "@pixelmart/shared";
 import { collection } from "../db/collections.js";
 import type { UserDocument } from "../db/documents.js";
@@ -10,6 +11,20 @@ export const usersRepository = {
 
   findByEmail(email: string) {
     return collection("users").findOne({ email: email.trim().toLowerCase() });
+  },
+
+  /** Public creators: active sellers only (buyers/admins are never listed). */
+  findActiveSellers() {
+    return collection("users")
+      .find({ role: "seller", status: "active" })
+      .sort({ createdAt: -1 })
+      .toArray();
+  },
+
+  findByIds(ids: ObjectId[]) {
+    return collection("users")
+      .find({ _id: { $in: ids } })
+      .toArray();
   },
 
   async create(document: UserDocument): Promise<UserDocument> {
