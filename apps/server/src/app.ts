@@ -7,6 +7,7 @@ import { getAuth } from "./auth/auth.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
 import { requestId } from "./middleware/request-id.js";
 import { healthRouter } from "./routes/health.js";
+import { meRouter } from "./routes/me.js";
 
 export function createApp(): Express {
   const env = loadEnv();
@@ -27,8 +28,9 @@ export function createApp(): Express {
 
   app.use(express.json({ limit: "1mb" }));
   app.use("/health", healthRouter);
+  app.use("/api/me", meRouter);
 
-  // Phase 2+ API routers are mounted here as they are implemented.
+  // Phase 3+ API routers are mounted here as they are implemented.
   app.use("/api", notFoundHandler);
 
   app.use(errorHandler);

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SessionMenu } from "@/components/auth/session-menu";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -19,16 +20,11 @@ export default function RootLayout({
             <Link href="/" className="text-lg font-semibold tracking-tight text-white">
               Pixel<span className="text-brand-400">Mart</span>
             </Link>
-            <nav className="flex items-center gap-6 text-sm text-slate-300">
-              <Link href="/#features" className="hover:text-white">
+            <nav className="flex items-center gap-4 text-sm text-slate-300 sm:gap-6">
+              <Link href="/#features" className="hidden hover:text-white sm:inline">
                 Features
               </Link>
-              <a
-                href="http://localhost:4000/health"
-                className="rounded-lg border border-white/15 px-3 py-1.5 hover:bg-white/10 hover:text-white"
-              >
-                API status
-              </a>
+              <SessionMenu />
             </nav>
           </div>
         </header>

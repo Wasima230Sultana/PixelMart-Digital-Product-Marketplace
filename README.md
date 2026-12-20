@@ -52,9 +52,29 @@ The seed is idempotent and will never overwrite an existing admin password or pr
 
 ## Current status
 
-**Phases 0 and 1** are implemented: workspace/tooling foundation, documentation, validated env config, error/logging infrastructure, the six collection schemas and indexes, repositories, Better Auth wiring with JWKS, and the manual admin seed script.
+**Phases 0, 1 and 2** are implemented: workspace/tooling foundation, documentation, validated env config, error/logging infrastructure, the six collection schemas and indexes, repositories, Better Auth with a MongoDB adapter, the manual admin seed, and full auth/RBAC.
 
-Later phases (auth middleware & UI, categories & applications, products, payments, downloads & reviews, dashboards & AI, hardening, deployment) are **not yet implemented** and require approval before starting.
+Phase 2 delivers:
+
+- Email/password registration (always a buyer), login, logout and httpOnly session cookies.
+- RS256 JWTs from Better Auth's JWT plugin; Express verifies them against JWKS and re-reads role/status from MongoDB on every request.
+- `verifyToken`, `verifyAdmin`, `verifySeller`, `verifyBuyer` and ownership guards; suspended accounts are blocked.
+- Next.js login, register, account (`/me`) and session menu built from reusable shadcn-style components. The browser exchanges its cookie for a JWT and refreshes it after a reload or expiry.
+
+Security tests pass (`npm test`): tampered/expired/`alg: none` tokens, role escalation via token claims or request bodies, blocked accounts, expired and signed-out sessions, reload persistence and ownership checks.
+
+Later phases (categories & applications, products, payments, downloads & reviews, dashboards & AI, hardening, deployment) are **not yet implemented** and require approval before starting.
+
+### Where authentication lives
+
+| Concern           | File                                                         |
+| ----------------- | ------------------------------------------------------------ |
+| Better Auth setup | `apps/server/src/auth/auth.ts`                               |
+| JWT/JWKS + RBAC   | `apps/server/src/auth/verify.ts`                             |
+| Protected profile | `apps/server/src/routes/me.ts`                               |
+| Ownership guards  | `apps/server/src/lib/ownership.ts`                           |
+| Browser auth      | `apps/web/src/lib/auth-client.ts`, `apps/web/src/lib/api.ts` |
+| Auth screens      | `apps/web/src/components/auth/`                              |
 
 ## Rules reminder
 

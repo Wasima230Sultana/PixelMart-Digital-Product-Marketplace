@@ -18,6 +18,7 @@ Base URL: `http://localhost:4000/api`. Health check: `GET /health`.
 | POST   | `/auth/sign-out`                   | Authenticated               | Log out                               |
 | GET    | `/auth/get-session`                | Public/Auth                 | Session info                          |
 | GET    | `/auth/jwks`                       | Public                      | Public keys for JWT verification      |
+| GET    | `/auth/token`                      | Authenticated (cookie)      | Exchange session cookie for a JWT     |
 | GET    | `/me`                              | Authenticated               | Current profile, role, status         |
 | PATCH  | `/me`                              | Authenticated               | Update display name / avatar only     |
 | GET    | `/me/owned-products`               | Buyer                       | Ids of paid products (Buy Now gating) |
@@ -75,12 +76,14 @@ Response: `{ "data": { "items": ProductSummary[], "total": number, "page": numbe
 
 ## Authentication & JWT verification flow
 
-1. Client authenticates through Better Auth mounted in Express.
-2. Better Auth issues a signed JWT and publishes a JWKS endpoint.
-3. Client sends the JWT on each protected request.
-4. Express fetches/caches JWKS, matches `kid`, verifies RS256 signature, validates claims.
-5. Express loads the application `users` document by `authUserId`, requires `status: active`, and uses its `role` for authorization.
+1. Client authenticates through Better Auth mounted in Express; the session is an httpOnly cookie.
+2. The browser calls `GET /auth/token` with that cookie to receive a short-lived JWT (15 minutes, RS256). The JWT is kept in memory only and re-fetched after a reload or a 401.
+3. Client sends the JWT as `Authorization: Bearer …` on protected requests. A valid cookie is also accepted by the API for non-browser clients.
+4. Express fetches/caches JWKS from `/auth/jwks`, matches `kid`, verifies the RS256 signature, and validates `exp`, `nbf`, `iss` and `aud`.
+5. Express loads the application `users` document by `authUserId`, requires `status: active`, and uses its `role` for authorization. Token role claims are never trusted.
 6. Services additionally scope queries by the authenticated application user id (ownership).
+
+Auth-specific errors: `401 UNAUTHORIZED`, `401 INVALID_TOKEN`, `401 TOKEN_EXPIRED`, `403 FORBIDDEN`, `403 ACCOUNT_BLOCKED` and `403 OWNERSHIP_VIOLATION`.
 
 ## Payment lifecycle
 

@@ -1,0 +1,268 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
+import {
+  CalendarDays,
+  LockKeyhole,
+  LogOut,
+  Mail,
+  PackageCheck,
+  ShieldCheck,
+  UserRound,
+} from "lucide-react";
+import type { Role } from "@pixelmart/shared";
+import { logout, useSession } from "@/lib/auth-client";
+import { ApiError, apiGet } from "@/lib/api";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyPanel, ErrorPanel, LoadingPanel } from "@/components/ui/state-panel";
+
+interface Profile {
+  id: string;
+  email: string;
+  displayName: string;
+  role: Role;
+  status: "active" | "suspended" | "pending";
+}
+
+const ROLE_LABEL: Record<Role, string> = {
+  buyer: "Buyer",
+  seller: "Seller",
+  admin: "Admin",
+};
+
+const ROLE_VARIANT = {
+  buyer: "brand",
+  seller: "warning",
+  admin: "success",
+} as const;
+
+function DetailRow({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: typeof Mail;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="flex items-start gap-3 py-3">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/5 text-slate-400">
+        <Icon className="h-4 w-4" />
+      </span>
+      <div className="min-w-0">
+        <p className="text-xs uppercase tracking-wide text-slate-500">{label}</p>
+        <p className="truncate text-sm text-slate-200">{value}</p>
+      </div>
+    </div>
+  );
+}
+
+export default function AccountPage() {
+  const router = useRouter();
+  const { data: session, isPending } = useSession();
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [owned, setOwned] = useState<{ forId: string; count: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const loading = Boolean(session && !profile && !error);
+  const ownedCount = owned && profile && owned.forId === profile.id ? owned.count : null;
+
+  useEffect(() => {
+    if (!isPending && !session) router.replace("/login?next=/me");
+  }, [isPending, session, router]);
+
+  // Fetch in a promise callback (not synchronously) so the effect only
+  // subscribes to the session and never triggers a cascading render.
+  useEffect(() => {
+    if (!session) return;
+    let active = true;
+    apiGet<Profile>("/api/me")
+      .then((data) => {
+        if (active) setProfile(data);
+      })
+      .catch((cause: unknown) => {
+        if (!active) return;
+        if (cause instanceof ApiError && cause.code === "UNAUTHORIZED") {
+          router.replace("/login?next=/me");
+          return;
+        }
+        setError(cause instanceof Error ? cause.message : "Could not load your account");
+      });
+    return () => {
+      active = false;
+    };
+  }, [session?.user.id, reloadKey, router]);
+
+  useEffect(() => {
+    if (profile?.role !== "buyer") return;
+    let active = true;
+    apiGet<{ productIds: string[] }>("/api/me/owned-products")
+      .then((data) => {
+        if (active) setOwned({ forId: profile.id, count: data.productIds.length });
+      })
+      .catch(() => {
+        if (active) setOwned({ forId: profile.id, count: 0 });
+      });
+    return () => {
+      active = false;
+    };
+  }, [profile?.id, profile?.role]);
+
+  function retry(): void {
+    setProfile(null);
+    setError(null);
+    setReloadKey((current) => current + 1);
+  }
+
+  if (isPending || loading) {
+    return (
+      <main className="mx-auto max-w-5xl px-4 py-12">
+        <LoadingPanel label="Checking your session…" />
+      </main>
+    );
+  }
+
+  if (error && !profile) {
+    return (
+      <main className="mx-auto max-w-5xl px-4 py-12">
+        <ErrorPanel message={error} onRetry={retry} />
+      </main>
+    );
+  }
+
+  if (!profile) return null;
+
+  const name = profile.displayName || session?.user.name || "Your account";
+
+  return (
+    <main className="relative min-h-[calc(100vh-4rem)] overflow-hidden">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute right-0 top-0 h-72 w-72 rounded-full bg-brand-500/10 blur-3xl"
+      />
+
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35 }}
+        className="relative mx-auto max-w-5xl px-4 py-10 sm:py-14"
+      >
+        <header className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-4">
+            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-400 to-indigo-400 text-lg font-bold text-ink-950 shadow-lg shadow-brand-500/20">
+              {name.slice(0, 2).toUpperCase()}
+            </span>
+            <div>
+              <p className="text-xs font-medium uppercase tracking-[0.2em] text-brand-400">
+                My account
+              </p>
+              <h1 className="mt-1 text-2xl font-semibold text-white sm:text-3xl">{name}</h1>
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            onClick={async () => {
+              await logout();
+              router.replace("/");
+              router.refresh();
+            }}
+          >
+            <LogOut className="h-4 w-4" />
+            Log out
+          </Button>
+        </header>
+
+        <div className="mt-8 flex flex-wrap gap-2">
+          <Badge variant={ROLE_VARIANT[profile.role]}>
+            <ShieldCheck className="h-3.5 w-3.5" />
+            {ROLE_LABEL[profile.role]}
+          </Badge>
+          <Badge variant={profile.status === "active" ? "success" : "danger"}>
+            {profile.status === "active" ? "Active" : "Blocked"}
+          </Badge>
+        </div>
+
+        {profile.status !== "active" && (
+          <div className="mt-6 rounded-xl border border-red-400/25 bg-red-400/5 px-5 py-4 text-sm text-red-200">
+            This account is blocked. Contact support to restore access.
+          </div>
+        )}
+
+        <div className="mt-8 grid gap-5 md:grid-cols-2">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <UserRound className="h-4 w-4 text-brand-400" />
+                Profile details
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="divide-y divide-white/5">
+              <DetailRow icon={UserRound} label="Display name" value={profile.displayName} />
+              <DetailRow icon={Mail} label="Email" value={profile.email} />
+              <DetailRow icon={CalendarDays} label="Account id" value={profile.id} />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <LockKeyhole className="h-4 w-4 text-brand-400" />
+                Security
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4 text-sm leading-relaxed text-slate-400">
+              <p>
+                Your session cookie stays private to the browser. Protected requests use a
+                short-lived JWT verified against the server&apos;s published keys.
+              </p>
+              <p>
+                Your role and status are read from the database on every request — changing a
+                client-side value cannot grant access.
+              </p>
+              <Badge variant="neutral" className="mt-1">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" />
+                Session verified
+              </Badge>
+            </CardContent>
+          </Card>
+
+          <Card className="md:col-span-2">
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <PackageCheck className="h-4 w-4 text-brand-400" />
+                Your library
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {profile.role === "buyer" ? (
+                ownedCount === null ? (
+                  <LoadingPanel label="Checking your purchases…" />
+                ) : ownedCount === 0 ? (
+                  <EmptyPanel
+                    title="No products yet"
+                    description="Purchased products will appear here and stay available to download."
+                  />
+                ) : (
+                  <p className="rounded-xl border border-brand-400/20 bg-brand-400/5 px-5 py-6 text-sm text-brand-100">
+                    You own {ownedCount} {ownedCount === 1 ? "product" : "products"}.
+                  </p>
+                )
+              ) : (
+                <EmptyPanel
+                  title="Buying is reserved for buyers"
+                  description="Your role focuses on selling or moderation, not purchasing."
+                />
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </motion.div>
+    </main>
+  );
+}

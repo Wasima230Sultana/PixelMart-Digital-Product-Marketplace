@@ -11,21 +11,30 @@ function buildAuth() {
   const secret = requireEnv("BETTER_AUTH_SECRET", env);
   const baseURL = requireEnv("BETTER_AUTH_URL", env);
 
+  // Google sign-in is optional. Never register a provider with empty
+  // credentials — that would produce confusing runtime errors (and could
+  // expose an unusable button in the client).
+  const google =
+    env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
+      ? {
+          google: {
+            clientId: env.GOOGLE_CLIENT_ID,
+            clientSecret: env.GOOGLE_CLIENT_SECRET,
+          },
+        }
+      : {};
+
   return betterAuth({
     database: mongodbAdapter(getDb()),
     secret,
     baseURL,
-    trustedOrigins: [env.APP_URL, env.CORS_ORIGIN],
+    trustedOrigins: [env.APP_URL, ...env.CORS_ORIGIN.split(",").map((origin) => origin.trim())],
     emailAndPassword: { enabled: true },
-    socialProviders: {
-      google: {
-        clientId: process.env.GOOGLE_CLIENT_ID as string,
-        clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
-      },
-    },
+    socialProviders: google,
     plugins: [
       jwt({
-        // Match the documented RS256 allowlist (plugin default is EdDSA).
+        // The plugin defaults to EdDSA. Pin RS256 so the verifier can use a
+        // strict, explicit algorithm allowlist.
         jwks: {
           keyPairConfig: { alg: "RS256" },
           rotationInterval: 30 * 24 * 60 * 60,
@@ -34,7 +43,12 @@ function buildAuth() {
         jwt: {
           issuer: baseURL,
           audience: env.APP_URL,
-          expiresIn: "15m",
+          // The JwtOptions field is `expirationTime` (not `expiresIn`).
+          expirationTime: "15m",
+          // Keep the token minimal: an id to look the user up with. Role and
+          // status are deliberately absent — they are read from MongoDB on
+          // every request, so a token can never carry a forged role.
+          definePayload: (session) => ({ authUserId: session.user.id }),
         },
       }),
     ],

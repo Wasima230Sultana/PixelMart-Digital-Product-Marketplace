@@ -16,10 +16,23 @@
 5. **E2E** (Phase 9): signup → apply → admin approve → create product → admin approve → checkout (Stripe test mode / mocked webhook) → download → review → dashboard reflects real numbers.
 6. **Frontend** — React Testing Library for critical components; accessibility checks.
 
-## Current coverage (Phases 0–1)
+## Current coverage (Phases 0–2)
 
 - `packages/shared`: role constants, `purchaseKey` helper, permission matrix invariants.
 - `apps/server`: env schema validation and error envelope formatting.
+- `apps/server/src/auth/verify.test.ts` (integration, real in-memory MongoDB + live JWKS):
+  registration always creates a buyer; duplicate email rejected; login/session cookie;
+  JWT issued by Better Auth and accepted as a Bearer token; missing/malformed/tampered/`alg: none` tokens;
+  expired JWT; forged `role`/`status` claims ignored in favour of MongoDB; client role/status fields rejected;
+  suspended accounts blocked on both JWT and cookie paths; session survives repeated "reload" requests;
+  JWT re-issued from the cookie after a reload; sign-out and expired sessions rejected; ownership at `/api/me`.
+- `apps/server/src/lib/ownership.test.ts`: owner-only access, admin override, entitlement check.
+
+Run the authentication suite alone with:
+
+```bash
+npm test --workspace apps/server -- src/auth/verify.test.ts
+```
 
 ## Quality gates
 
