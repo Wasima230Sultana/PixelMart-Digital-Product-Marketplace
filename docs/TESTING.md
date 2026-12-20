@@ -21,7 +21,7 @@
 - `packages/shared`: role constants, `purchaseKey` helper, permission matrix invariants.
 - `apps/server`: env schema validation and error envelope formatting.
 - `apps/server/src/auth/verify.test.ts` (integration, real in-memory MongoDB + live JWKS):
-  registration always creates a buyer; duplicate email rejected; login/session cookie;
+  registration always creates a buyer; duplicate email rejected; Google OAuth authorize URL with trusted callbacks; login/session cookie;
   JWT issued by Better Auth and accepted as a Bearer token; missing/malformed/tampered/`alg: none` tokens;
   expired JWT; forged `role`/`status` claims ignored in favour of MongoDB; client role/status fields rejected;
   suspended accounts blocked on both JWT and cookie paths; session survives repeated "reload" requests;

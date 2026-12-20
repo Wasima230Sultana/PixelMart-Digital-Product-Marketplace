@@ -45,7 +45,15 @@ Paste the result into `BETTER_AUTH_SECRET`. Minimum required values to boot the 
 
 > `.env` is git-ignored. Never commit real secrets, and never put a secret in a `NEXT_PUBLIC_` variable.
 
-Optional providers (Stripe, R2, Cloudinary, Gemini, Google login) already have placeholders in `.env.example`. They are not needed until their implementation phases.
+Optional providers (Stripe, R2, Cloudinary, Gemini) already have placeholders in `.env.example`. They are not needed until their implementation phases. Google login is implemented — see below.
+
+### Google sign-in (optional but enabled)
+
+1. In Google Cloud Console, create an OAuth 2.0 Client ID of type **Web application**.
+2. Add this **Authorized redirect URI** exactly: `http://localhost:4000/api/auth/callback/google` (use your real `BETTER_AUTH_URL` in production).
+3. Put the client ID and secret in `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` in `.env`. These are **server-only** secrets; never prefix them with `NEXT_PUBLIC_`.
+4. The button appears on `/login` and `/register` by default. Set `NEXT_PUBLIC_GOOGLE_ENABLED=false` to hide it. Restart the API after changing Google credentials — provider registration happens at startup.
+5. A Google sign-in creates the same buyer record in `users` as email registration. No Google account can become an admin through this flow.
 
 ## 4. Run the applications
 
@@ -121,4 +129,4 @@ npm run start --workspace apps/server
 
 ## 9. Current scope
 
-Only the foundation exists: workspace/tooling configuration, documentation, the six-collection data model, repositories, Better Auth with RS256 JWKS, the health endpoint, and the manual admin seed. Business endpoints (products, orders, payments, downloads, reviews, dashboards) are intentionally **not implemented yet** and arrive in later phases.
+Foundation and Phase 2 auth are done: workspace/tooling, documentation, the six-collection data model, repositories, Better Auth with RS256 JWKS, Google sign-in, role/ownership middleware, `/me`, the auth UI, the health endpoint, and the manual admin seed. Business endpoints (products, orders, payments, downloads, reviews, dashboards) are intentionally **not implemented yet** and arrive in later phases.

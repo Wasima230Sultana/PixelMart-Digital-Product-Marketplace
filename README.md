@@ -56,7 +56,7 @@ The seed is idempotent and will never overwrite an existing admin password or pr
 
 Phase 2 delivers:
 
-- Email/password registration (always a buyer), login, logout and httpOnly session cookies.
+- Email/password registration (always a buyer), login, logout and httpOnly session cookies, plus Google sign-in on both auth pages (one reusable button, same buyer hook).
 - RS256 JWTs from Better Auth's JWT plugin; Express verifies them against JWKS and re-reads role/status from MongoDB on every request.
 - `verifyToken`, `verifyAdmin`, `verifySeller`, `verifyBuyer` and ownership guards; suspended accounts are blocked.
 - Next.js login, register, account (`/me`) and session menu built from reusable shadcn-style components. The browser exchanges its cookie for a JWT and refreshes it after a reload or expiry.

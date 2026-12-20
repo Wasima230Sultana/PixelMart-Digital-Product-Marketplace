@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { signIn, signUp } from "@/lib/auth-client";
 import { AuthShell } from "./auth-shell";
 import { PasswordInput } from "./password-input";
+import { SocialAuth } from "./social-auth";
 
 type Mode = "login" | "register";
 
@@ -56,6 +57,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
           ? "Start as a buyer in seconds. Seller and admin roles are granted only after review."
           : "Sign in to manage your purchases, reviews and account."
       }
+      social={<SocialAuth label={isRegister ? "Sign up with Google" : "Sign in with Google"} />}
       footer={
         <p className="text-center text-sm text-slate-400">
           {isRegister ? "Already have an account?" : "New to PixelMart?"}{" "}

@@ -77,6 +77,10 @@ describe("authentication and RBAC security", () => {
     process.env.APP_URL = "http://localhost:3000";
     process.env.CORS_ORIGIN = "http://localhost:3000";
     process.env.BETTER_AUTH_SECRET = "test-only-secret-at-least-32-characters";
+    // Deterministic OAuth provider config — no network call is made when the
+    // authorization URL is built.
+    process.env.GOOGLE_CLIENT_ID = "test-client-id.apps.googleusercontent.com";
+    process.env.GOOGLE_CLIENT_SECRET = "test-client-secret";
 
     const mongo = await import("../lib/mongo.js");
     closeMongo = mongo.closeMongo;
@@ -133,6 +137,24 @@ describe("authentication and RBAC security", () => {
       .post("/api/auth/sign-up/email")
       .send({ name: "Ada", email, password })
       .expect(422); // Better Auth reports validation conflicts as 422
+  });
+
+  it("starts a Google OAuth flow with trusted callbacks", async () => {
+    const response = await request(app)
+      .post("/api/auth/sign-in/social")
+      .send({
+        provider: "google",
+        callbackURL: "http://localhost:3000/me",
+        errorCallbackURL: "http://localhost:3000/login",
+      })
+      .expect(200);
+
+    expect(response.body.redirect).toBe(true);
+    expect(response.body.url).toContain("accounts.google.com");
+    expect(response.body.url).toContain("test-client-id");
+    expect(response.body.url).toContain(
+      encodeURIComponent(`${process.env.BETTER_AUTH_URL}/api/auth/callback/google`),
+    );
   });
 
   it("logs in with a session cookie and returns the live profile", async () => {

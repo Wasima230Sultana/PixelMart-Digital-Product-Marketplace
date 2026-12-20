@@ -28,11 +28,13 @@ export function AuthShell({
   title,
   description,
   children,
+  social,
   footer,
 }: {
   title: string;
   description: string;
   children: ReactNode;
+  social?: ReactNode;
   footer: ReactNode;
 }) {
   return (
@@ -95,6 +97,18 @@ export function AuthShell({
             </CardHeader>
             <CardContent>
               {children}
+              {social && (
+                <>
+                  <div className="my-6 flex items-center gap-3">
+                    <span className="h-px flex-1 bg-white/10" />
+                    <span className="text-xs uppercase tracking-wider text-slate-500">
+                      or continue with
+                    </span>
+                    <span className="h-px flex-1 bg-white/10" />
+                  </div>
+                  {social}
+                </>
+              )}
               <div className="mt-6 border-t border-white/10 pt-5">{footer}</div>
             </CardContent>
           </Card>
