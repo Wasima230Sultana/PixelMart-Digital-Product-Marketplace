@@ -1,6 +1,9 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
 import { ERROR_CODES, productQuerySchema } from "@pixelmart/shared";
+import { verifyToken } from "../auth/verify.js";
+import { currentUser, param } from "../controllers/shared.js";
 import { AppError } from "../lib/errors.js";
+import { issueDownloadTicket } from "../services/download.service.js";
 import {
   getHighlights,
   getProductBySlug,
@@ -19,6 +22,15 @@ const asyncRoute =
   };
 
 // Order matters: literal paths before the `:slug` parameter.
+publicRouter.get(
+  "/products/:id/download",
+  verifyToken,
+  asyncRoute(async (req, res) => {
+    const user = currentUser(req);
+    res.json({ data: await issueDownloadTicket(user.userId, param(req, "id")) });
+  }),
+);
+
 publicRouter.get(
   "/categories",
   asyncRoute(async (_req, res) => {

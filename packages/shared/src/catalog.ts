@@ -1,5 +1,7 @@
 /** Public, API-safe shapes. Internal ids, file keys and emails never leave the server. */
 
+import type { FileTypeFilter } from "./constants.js";
+
 export interface PublicSeller {
   id: string;
   name: string;
@@ -25,6 +27,7 @@ export interface ProductSummary {
   currency: string;
   coverImageUrl?: string;
   tags: string[];
+  fileType: FileTypeFilter;
   averageRating: number;
   reviewCount: number;
   salesCount: number;

@@ -57,6 +57,30 @@ export async function createIndexes(): Promise<void> {
   await products.createIndex({ salesCount: -1 });
   await products.createIndex({ averageRating: -1 });
 
+  // Compound indexes for the public filter + sort combinations in
+  // `listProducts`. Names keep repeated startup idempotent.
+  await products.createIndex(
+    { status: 1, isActive: 1, categoryId: 1, price: 1 },
+    { name: "public_category_price" },
+  );
+  await products.createIndex(
+    { status: 1, isActive: 1, "digitalAsset.mimeType": 1, averageRating: -1 },
+    { name: "public_filetype_rating" },
+  );
+  await products.createIndex(
+    { status: 1, isActive: 1, averageRating: -1, reviewCount: -1 },
+    { name: "public_rating" },
+  );
+  await products.createIndex(
+    { status: 1, isActive: 1, salesCount: -1, createdAt: -1 },
+    { name: "public_bestseller" },
+  );
+  await products.createIndex(
+    { status: 1, isActive: 1, price: 1, createdAt: -1 },
+    { name: "public_price" },
+  );
+  await products.createIndex({ status: 1, isActive: 1, createdAt: -1 }, { name: "public_newest" });
+
   const applications = collection("sellerApplications");
   await applications.createIndex({ userId: 1 }, { unique: true });
   await applications.createIndex({ status: 1, submittedAt: -1 });

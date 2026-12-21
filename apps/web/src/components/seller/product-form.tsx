@@ -47,7 +47,7 @@ export function ProductForm({ productId }: { productId?: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-
+  const [discountPrice, setDiscountPrice] = useState("");
   useEffect(() => {
     let active = true;
     Promise.all([
@@ -194,6 +194,17 @@ export function ProductForm({ productId }: { productId?: string }) {
                   </option>
                 ))}
               </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="discountPrice">Discount Price (USD)</Label>
+              <Input
+                id="discountPrice"
+                type="number"
+                min="0"
+                step="0.01"
+                value={discountPrice}
+                onChange={(event) => setDiscountPrice(event.target.value)}
+              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="shortDescription">Short description</Label>

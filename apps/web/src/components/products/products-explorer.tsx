@@ -1,15 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Search, SlidersHorizontal } from "lucide-react";
 import type { CategorySummary, ProductListResponse } from "@pixelmart/shared";
-import { SORT_OPTIONS, type SortOption } from "@/lib/catalog";
+import {
+  FILE_TYPE_FILTERS,
+  SORT_OPTIONS,
+  type FileTypeFilter,
+  type SortOption,
+} from "@/lib/catalog";
+import { Search, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SectionHeader } from "@/components/ui/section-header";
-import { Select } from "@/components/ui/select";
 import { usePublicData } from "@/hooks/use-public-data";
 import { queryString } from "@/lib/public-api";
+import { FilterInput, FilterSelect } from "./filter-field";
 import { ProductGrid } from "./product-grid";
 
 const SORT_LABELS: Record<SortOption, string> = {
@@ -20,12 +25,23 @@ const SORT_LABELS: Record<SortOption, string> = {
   bestseller: "Bestselling",
 };
 
+const FILE_TYPE_LABELS: Record<FileTypeFilter, string> = {
+  zip: "ZIP archives",
+  pdf: "PDF documents",
+  epub: "E-books",
+  text: "Plain text",
+  other: "Other files",
+};
+
 export interface ExplorerFilters {
   q: string;
   category: string;
   sort: SortOption;
   minPrice: string;
   maxPrice: string;
+  minRating: string;
+  fileType: FileTypeFilter | "";
+  tags: string;
   page: number;
 }
 
@@ -36,36 +52,50 @@ export function asSort(value: string | undefined): SortOption {
 export function ProductsExplorer({ initial }: { initial: ExplorerFilters }) {
   const [filters, setFilters] = useState<ExplorerFilters>(initial);
   const [searchDraft, setSearchDraft] = useState(initial.q);
-  const [minDraft, setMinDraft] = useState(initial.minPrice);
-  const [maxDraft, setMaxDraft] = useState(initial.maxPrice);
+  const [priceDraft, setPriceDraft] = useState({
+    minPrice: initial.minPrice,
+    maxPrice: initial.maxPrice,
+    tags: initial.tags,
+  });
 
   const { data: categories } = usePublicData<CategorySummary[]>("/api/categories");
 
-  const path = `/api/products${queryString({
-    q: filters.q,
-    category: filters.category,
+  // One source of truth keeps the API request and the browser URL in sync.
+  const query = queryString({
+    q: filters.q || undefined,
+    category: filters.category || undefined,
     sort: filters.sort === "newest" ? undefined : filters.sort,
     minPrice: filters.minPrice ? Number(filters.minPrice) : undefined,
     maxPrice: filters.maxPrice ? Number(filters.maxPrice) : undefined,
-    page: filters.page > 1 ? filters.page : undefined,
-  })}`;
-  const { data, error, loading } = usePublicData<ProductListResponse>(path);
-
-  const webQuery = queryString({
-    q: filters.q,
-    category: filters.category,
-    sort: filters.sort === "newest" ? undefined : filters.sort,
-    minPrice: filters.minPrice ? Number(filters.minPrice) : undefined,
-    maxPrice: filters.maxPrice ? Number(filters.maxPrice) : undefined,
+    minRating: filters.minRating ? Number(filters.minRating) : undefined,
+    fileType: filters.fileType || undefined,
+    tags: filters.tags || undefined,
     page: filters.page > 1 ? filters.page : undefined,
   });
+  const { data, error, loading } = usePublicData<ProductListResponse>(`/api/products${query}`);
 
   useEffect(() => {
-    window.history.replaceState(null, "", `/products${webQuery}`);
-  }, [webQuery]);
+    window.history.replaceState(null, "", `/products${query}`);
+  }, [query]);
 
   function update(patch: Partial<ExplorerFilters>): void {
     setFilters((current) => ({ ...current, page: 1, ...patch }));
+  }
+
+  function reset(): void {
+    setSearchDraft("");
+    setPriceDraft({ minPrice: "", maxPrice: "", tags: "" });
+    setFilters({
+      q: "",
+      category: "",
+      sort: "newest",
+      minPrice: "",
+      maxPrice: "",
+      minRating: "",
+      fileType: "",
+      tags: "",
+      page: 1,
+    });
   }
 
   return (
@@ -94,81 +124,81 @@ export function ProductsExplorer({ initial }: { initial: ExplorerFilters }) {
               onChange={(event) => setSearchDraft(event.target.value)}
             />
           </form>
-          <Select
-            aria-label="Category"
+          <FilterSelect
+            label="Category"
             value={filters.category}
-            onChange={(event) => update({ category: event.target.value })}
+            onChange={(category) => update({ category })}
             className="sm:w-52"
-          >
-            <option value="">All categories</option>
-            {(categories ?? []).map((category) => (
-              <option key={category.id} value={category.slug}>
-                {category.name}
-              </option>
-            ))}
-          </Select>
-          <Select
-            aria-label="Sort products"
+            options={[
+              { value: "", label: "All categories" },
+              ...(categories ?? []).map((category) => ({
+                value: category.slug,
+                label: category.name,
+              })),
+            ]}
+          />
+          <FilterSelect
+            label="Sort"
             value={filters.sort}
-            onChange={(event) => update({ sort: asSort(event.target.value) })}
+            onChange={(sort) => update({ sort })}
             className="sm:w-52"
-          >
-            {SORT_OPTIONS.map((option) => (
-              <option key={option} value={option}>
-                {SORT_LABELS[option]}
-              </option>
-            ))}
-          </Select>
+            options={SORT_OPTIONS.map((option) => ({ value: option, label: SORT_LABELS[option] }))}
+          />
         </div>
 
         <div className="mt-3 flex flex-wrap items-end gap-3">
-          <div className="w-28 space-y-1">
-            <label htmlFor="min-price" className="text-xs text-slate-500">
-              Min cents
-            </label>
-            <Input
-              id="min-price"
-              inputMode="numeric"
-              placeholder="0"
-              value={minDraft}
-              onChange={(event) => setMinDraft(event.target.value)}
-            />
-          </div>
-          <div className="w-28 space-y-1">
-            <label htmlFor="max-price" className="text-xs text-slate-500">
-              Max cents
-            </label>
-            <Input
-              id="max-price"
-              inputMode="numeric"
-              placeholder="Any"
-              value={maxDraft}
-              onChange={(event) => setMaxDraft(event.target.value)}
-            />
-          </div>
-          <Button
-            variant="outline"
-            onClick={() => update({ minPrice: minDraft, maxPrice: maxDraft })}
-          >
+          <FilterSelect
+            label="Rating"
+            value={filters.minRating}
+            onChange={(minRating) => update({ minRating })}
+            className="w-32"
+            options={[
+              { value: "", label: "Any rating" },
+              ...[5, 4, 3, 2, 1].map((rating) => ({
+                value: String(rating),
+                label: `${rating}★ and up`,
+              })),
+            ]}
+          />
+          <FilterSelect
+            label="File type"
+            value={filters.fileType}
+            onChange={(fileType) => update({ fileType })}
+            className="w-40"
+            options={[
+              { value: "", label: "All files" },
+              ...FILE_TYPE_FILTERS.map((type) => ({
+                value: type,
+                label: FILE_TYPE_LABELS[type],
+              })),
+            ]}
+          />
+          <FilterInput
+            label="Min cents"
+            className="w-28"
+            placeholder="0"
+            value={priceDraft.minPrice}
+            onChange={(minPrice) => setPriceDraft((current) => ({ ...current, minPrice }))}
+          />
+          <FilterInput
+            label="Max cents"
+            className="w-28"
+            placeholder="Any"
+            value={priceDraft.maxPrice}
+            onChange={(maxPrice) => setPriceDraft((current) => ({ ...current, maxPrice }))}
+          />
+          <FilterInput
+            label="Tags (comma separated)"
+            className="min-w-48 flex-1"
+            placeholder="react, template"
+            value={priceDraft.tags}
+            onChange={(tags) => setPriceDraft((current) => ({ ...current, tags }))}
+          />
+          <Button variant="outline" onClick={() => update(priceDraft)}>
             <SlidersHorizontal className="h-4 w-4" />
-            Apply prices
+            Apply filters
           </Button>
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setSearchDraft("");
-              setMinDraft("");
-              setMaxDraft("");
-              setFilters({
-                q: "",
-                category: "",
-                sort: "newest",
-                minPrice: "",
-                maxPrice: "",
-                page: 1,
-              });
-            }}
-          >
+          <Button variant="ghost" onClick={reset}>
             Clear filters
           </Button>
         </div>

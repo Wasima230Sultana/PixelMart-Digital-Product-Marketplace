@@ -24,10 +24,17 @@ export interface SeededUser {
   role: Role;
 }
 
+export interface FixtureOptions {
+  nodeEnv?: "test" | "development" | "production";
+  storageProvider?: "local" | "r2";
+  localDir?: string;
+}
+
 export interface ManagementFixture {
   app: Express;
   db: Db;
   mongod: MongoMemoryServer;
+  localDir?: string;
   close: () => Promise<void>;
   tokenFor: (authUserId: string) => Promise<string>;
   seedUser: (input: {
@@ -44,11 +51,13 @@ export interface ManagementFixture {
  * Shared in-memory setup for the management suites. Config is set before the
  * first dynamic import because env/auth instances are cached at module load.
  */
-export async function createManagementFixture(): Promise<ManagementFixture> {
+export async function createManagementFixture(
+  options: FixtureOptions = {},
+): Promise<ManagementFixture> {
   const port = await freePort();
   const mongod = await MongoMemoryServer.create();
 
-  process.env.NODE_ENV = "test";
+  process.env.NODE_ENV = options.nodeEnv ?? "test";
   process.env.MONGODB_URI = mongod.getUri();
   process.env.MONGODB_DB = `pixelmart_management_${Date.now()}`;
   process.env.BETTER_AUTH_URL = `http://127.0.0.1:${port}`;
@@ -61,6 +70,10 @@ export async function createManagementFixture(): Promise<ManagementFixture> {
   process.env.R2_ACCESS_KEY_ID = "test-access-key";
   process.env.R2_SECRET_ACCESS_KEY = "test-secret-key";
   process.env.R2_BUCKET_NAME = "test-private-bucket";
+  if (options.storageProvider) process.env.STORAGE_PROVIDER = options.storageProvider;
+  else delete process.env.STORAGE_PROVIDER;
+  if (options.localDir) process.env.LOCAL_STORAGE_DIR = options.localDir;
+  else delete process.env.LOCAL_STORAGE_DIR;
 
   const mongo = await import("../lib/mongo.js");
   await mongo.connectMongo();
@@ -104,6 +117,7 @@ export async function createManagementFixture(): Promise<ManagementFixture> {
     app,
     db,
     mongod,
+    localDir: options.localDir,
     close: async () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));
       await mongo.closeMongo();

@@ -30,6 +30,7 @@ Thumbs.db
 .idea/
 .vscode/
 
-# Local uploads / temp
+# Local uploads / temp (private development storage lives outside apps/web/public)
 tmp/
 uploads/
+.storage/

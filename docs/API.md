@@ -46,13 +46,14 @@ Implemented endpoints (all protected endpoints re-read the live user from MongoD
 | PATCH  | `/seller/products/:id`            | Seller, **owner**         | Edit; sensitive edits return to review                         |
 | DELETE | `/seller/products/:id`            | Seller, **owner**         | Archive (soft delete)                                          |
 | POST   | `/seller/products/:id/submit`     | Seller, **owner**         | Draft/rejected → `pending_review`                              |
-| POST   | `/seller/uploads/sign`            | Seller                    | Scoped, short-lived R2 pre-signed PUT URL                      |
+| POST   | `/seller/uploads/sign`            | Seller                    | Scoped, short-lived PUT URL (R2 or local dev)                  |
+| GET    | `/products/:id/download`          | Authenticated, paid owner | Short-lived private download URL                               |
 | GET    | `/admin/products`                 | Admin                     | Products (`?status=draft\|pending_review\|approved\|rejected`) |
 | POST   | `/admin/products/:id/approve`     | Admin                     | `pending_review` → `approved`                                  |
 | POST   | `/admin/products/:id/reject`      | Admin                     | `pending_review` → `rejected` (reason required)                |
 | GET    | `/health`                         | Public                    | Liveness                                                       |
 
-Planned for later phases (not implemented yet): `/orders/checkout`, `/orders/me`, `/orders/:id`, `/seller/orders`, `/payments/webhook`, `/products/:id/download`, `/reviews` mutations, `/ai/recommendations`, `/dashboard/*`.
+Planned for later phases (not implemented yet): `/orders/checkout`, `/orders/me`, `/orders/:id`, `/seller/orders`, `/payments/webhook`, `/reviews` mutations, `/ai/recommendations`, `/dashboard/*`.
 
 ## Query contract: `GET /products`
 
@@ -61,6 +62,8 @@ Planned for later phases (not implemented yet): `/orders/checkout`, `/orders/me`
 | `q`                    | string        | Text search on title/description/tags                       |
 | `category`             | string        | Category slug                                               |
 | `minPrice`, `maxPrice` | integer cents | Range filter                                                |
+| `minRating`            | integer 1–5   | Products rated at least this value                          |
+| `fileType`             | enum          | `zip`, `pdf`, `epub`, `text`, `other` (private asset MIME)  |
 | `tags`                 | csv           | Match any tag                                               |
 | `sort`                 | enum          | `price_asc`, `price_desc`, `newest`, `rating`, `bestseller` |
 | `page`                 | integer ≥ 1   | Default 1                                                   |
@@ -83,7 +86,7 @@ Auth-specific errors: `401 UNAUTHORIZED`, `401 INVALID_TOKEN`, `401 TOKEN_EXPIRE
 
 ## Public catalog (implemented)
 
-`GET /products` accepts the `productQuerySchema` fields: `q`, `category` (slug), `minPrice`, `maxPrice` (integer cents), `tags` (csv), `sort` (`price_asc`, `price_desc`, `newest`, `rating`, `bestseller`), `page`, `limit`. It returns `{ items, total, page, limit, totalPages }`. Only `approved` + `isActive` products from `active` sellers are visible; drafts, rejected products and products of suspended sellers are indistinguishable from missing ones.
+`GET /products` accepts the `productQuerySchema` fields: `q` (title/short description/tags), `category` (slug), `minPrice`, `maxPrice` (integer cents), `minRating` (1–5), `fileType` (`zip`/`pdf`/`epub`/`text`/`other`, mapped to `digitalAsset.mimeType`), `tags` (csv), `sort` (`price_asc`, `price_desc`, `newest`, `rating`, `bestseller`), `page`, `limit`. Filters can be combined; all sorting, counting and pagination happen in MongoDB using the compound public indexes. It returns `{ items, total, page, limit, totalPages }`. Only `approved` + `isActive` products from `active` sellers are visible; drafts, rejected products and products of suspended sellers are indistinguishable from missing ones. The explore page mirrors every filter in the URL, so a refresh keeps the same results.
 
 `GET /products/:slug` returns a public DTO with seller/category names and visible reviews. When a buyer session cookie is present it also sets `isOwned` from paid orders — it never accepts a user id from the client. `GET /products/highlights` powers the homepage carousel sections, `GET /creators` lists approved sellers with derived product counts/ratings, and `GET /reviews` lists the newest verified reviews.
 
@@ -103,6 +106,8 @@ All public DTOs (`packages/shared/src/catalog.ts`) omit internal ids, emails and
 
 ## File upload/download lifecycle
 
-**Upload:** `POST /seller/uploads/sign` validates the file name/MIME type/size, creates a key under `sellers/<sellerId>/`, and returns `{ fileKey, uploadUrl, method: "PUT", expiresIn }`. The seller uploads directly to R2 and passes the returned `fileKey` into product create/update. The service rejects any key outside the seller's own prefix. Public images go to Cloudinary; their public URLs may be stored.
+**Upload:** `POST /seller/uploads/sign` validates the file name/MIME type/size, creates a key under `sellers/<sellerId>/`, and returns `{ fileKey, uploadUrl, method: "PUT", expiresIn }`. The seller uploads directly to the configured provider and passes the returned `fileKey` into product create/update. The service rejects any key outside the seller's own prefix. Public images go to Cloudinary; their public URLs may be stored.
 
-**Download:** buyer entitlement check (paid order contains product) → 300-second R2 pre-signed `GET` URL. No permanent or public file URL is ever returned.
+**Provider selection:** `STORAGE_PROVIDER=local|r2` (blank defaults to `local` in development and `r2` everywhere else). `local` is **development only** and is rejected at startup elsewhere; files are written to `LOCAL_STORAGE_DIR` (default `apps/server/.storage`), never inside `apps/web/public`. The local provider issues HMAC-signed, short-lived URLs to `/api/storage/upload` and `/api/storage/download` instead of public paths. Signed tokens are redacted from request logs.
+
+**Download:** `GET /products/:id/download` requires authentication and a **paid order containing the product**; the current role does not matter (a promoted seller keeps access). It returns a short-lived URL from the active provider. The local endpoint rechecks entitlement at read time, streams with `Content-Disposition: attachment` and `Cache-Control: private, no-store`, and has no static/public route. No permanent or public file URL is ever returned.

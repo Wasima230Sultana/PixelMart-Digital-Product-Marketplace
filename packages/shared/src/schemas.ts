@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { ALLOWED_ASSET_MIME_TYPES, MAX_ASSET_SIZE_BYTES, SORT_OPTIONS } from "./constants.js";
+import {
+  ALLOWED_ASSET_MIME_TYPES,
+  FILE_TYPE_FILTERS,
+  MAX_ASSET_SIZE_BYTES,
+  SORT_OPTIONS,
+} from "./constants.js";
 
 const email = z
   .string()
@@ -114,6 +119,8 @@ export const productQuerySchema = z
     category: z.string().trim().max(120).optional(),
     minPrice: z.coerce.number().int().nonnegative().optional(),
     maxPrice: z.coerce.number().int().nonnegative().optional(),
+    minRating: z.coerce.number().int().min(1).max(5).optional(),
+    fileType: z.enum(FILE_TYPE_FILTERS).optional(),
     tags: z.string().trim().max(300).optional(),
     sort: z.enum(SORT_OPTIONS).default("newest"),
     page: z.coerce.number().int().min(1).max(10000).default(1),

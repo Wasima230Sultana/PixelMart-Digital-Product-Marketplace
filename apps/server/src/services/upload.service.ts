@@ -1,7 +1,8 @@
 import type { UploadTicket } from "@pixelmart/shared";
 import { loadEnv } from "../config/env.js";
 import { buildAssetKey } from "../lib/assets.js";
-import { getR2Signer, type StorageSigner } from "../lib/r2.js";
+import type { StorageSigner } from "../lib/r2.js";
+import { getStorage } from "../lib/storage.js";
 import { requireRole } from "./access.js";
 
 export interface UploadInput {
@@ -20,9 +21,13 @@ export async function issueUploadTicket(
   signer?: StorageSigner,
 ): Promise<UploadTicket> {
   await requireRole(sellerId, "seller");
-  const activeSigner = signer ?? getR2Signer();
+  const storage = getStorage();
+  const activeSigner = signer ?? storage.signer;
   const expiresIn = loadEnv().SIGNED_URL_TTL_SECONDS;
   const fileKey = buildAssetKey(sellerId, input.fileName);
-  const uploadUrl = await activeSigner.signPut(fileKey, input.mimeType, expiresIn);
+  const uploadUrl = await activeSigner.signPut(fileKey, input.mimeType, expiresIn, {
+    sellerId,
+    sizeBytes: input.sizeBytes,
+  });
   return { fileKey, uploadUrl, method: "PUT", expiresIn };
 }

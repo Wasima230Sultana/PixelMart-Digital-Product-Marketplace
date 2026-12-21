@@ -2,6 +2,8 @@ import type { Request } from "express";
 import type { Filter } from "mongodb";
 import { z } from "zod";
 import {
+  FILE_TYPE_MIMES,
+  fileTypeOf,
   productQuerySchema,
   type CategorySummary,
   type CreatorSummary,
@@ -70,6 +72,7 @@ function toSummary(product: ProductDocument, sellers: Map<string, UserDocument>)
     currency: product.currency,
     ...(product.coverImageUrl ? { coverImageUrl: product.coverImageUrl } : {}),
     tags: product.tags,
+    fileType: fileTypeOf(product.digitalAsset.mimeType),
     averageRating: product.averageRating,
     reviewCount: product.reviewCount,
     salesCount: product.salesCount,
@@ -130,6 +133,12 @@ export async function listProducts(query: ProductQuery): Promise<ProductListResp
   if (query.minPrice !== undefined) price.$gte = query.minPrice;
   if (query.maxPrice !== undefined) price.$lte = query.maxPrice;
   if (Object.keys(price).length > 0) filter.price = price;
+
+  if (query.minRating !== undefined) filter.averageRating = { $gte: query.minRating };
+
+  if (query.fileType) {
+    filter["digitalAsset.mimeType"] = { $in: [...FILE_TYPE_MIMES[query.fileType]] };
+  }
 
   if (query.tags) {
     const tags = query.tags

@@ -2,10 +2,23 @@ import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { loadEnv, requireEnv } from "../config/env.js";
 
+/** Extra context a local provider needs to scope its signed URLs. R2 ignores it. */
+export interface StorageContext {
+  sellerId?: string;
+  buyerId?: string;
+  productId?: string;
+  sizeBytes?: number;
+}
+
 /** Small injectable surface so permission tests never need real R2. */
 export interface StorageSigner {
-  signPut(key: string, contentType: string, expiresIn: number): Promise<string>;
-  signGet(key: string, expiresIn: number): Promise<string>;
+  signPut(
+    key: string,
+    contentType: string,
+    expiresIn: number,
+    context?: StorageContext,
+  ): Promise<string>;
+  signGet(key: string, expiresIn: number, context?: StorageContext): Promise<string>;
 }
 
 let cached: StorageSigner | undefined;

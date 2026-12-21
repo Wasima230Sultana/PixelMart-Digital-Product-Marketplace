@@ -123,3 +123,20 @@ export const MAX_ASSET_SIZE_BYTES = 100 * 1024 * 1024;
 
 /** Prefix of every seller-owned R2 object key (`sellers/<id>/...`). */
 export const ASSET_KEY_PREFIX = "sellers";
+
+/** User-facing file-type filter values, mapped to private asset MIME types. */
+export const FILE_TYPE_FILTERS = ["zip", "pdf", "epub", "text", "other"] as const;
+export type FileTypeFilter = (typeof FILE_TYPE_FILTERS)[number];
+
+export const FILE_TYPE_MIMES: Record<FileTypeFilter, readonly string[]> = {
+  zip: ["application/zip", "application/x-zip-compressed"],
+  pdf: ["application/pdf"],
+  epub: ["application/epub+zip"],
+  text: ["text/plain"],
+  other: ["application/octet-stream"],
+};
+
+export function fileTypeOf(mimeType: string): FileTypeFilter {
+  const found = FILE_TYPE_FILTERS.find((type) => FILE_TYPE_MIMES[type].includes(mimeType));
+  return found ?? "other";
+}

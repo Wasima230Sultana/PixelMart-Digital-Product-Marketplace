@@ -8,6 +8,7 @@ import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
 import { requestId } from "./middleware/request-id.js";
 import { adminRouter } from "./routes/admin.js";
 import { healthRouter } from "./routes/health.js";
+import { localStorageRouter } from "./routes/local-storage.js";
 import { meRouter } from "./routes/me.js";
 import { publicRouter } from "./routes/public.js";
 import { sellerApplicationsRouter } from "./routes/seller-applications.js";
@@ -27,8 +28,9 @@ export function createApp(): Express {
   );
   app.use(requestId);
 
-  // Better Auth must be mounted before express.json() so it can read raw body.
+  // Better Auth and local uploads need the raw body, so mount before json().
   app.use("/api/auth", toNodeHandler(getAuth()));
+  app.use("/api/storage", localStorageRouter);
 
   app.use(express.json({ limit: "1mb" }));
   app.use("/health", healthRouter);

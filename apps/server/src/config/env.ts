@@ -35,6 +35,14 @@ export const envSchema = z.object({
   R2_ENDPOINT: z.string().optional(),
   SIGNED_URL_TTL_SECONDS: z.coerce.number().int().positive().default(300),
 
+  /**
+   * Private file storage. `local` is development-only and writes outside the
+   * web app's public directory. Anything not explicitly set defaults to R2
+   * outside development so production can never silently use local disk.
+   */
+  STORAGE_PROVIDER: z.enum(["local", "r2"]).optional(),
+  LOCAL_STORAGE_DIR: z.string().trim().min(1).optional(),
+
   CLOUDINARY_CLOUD_NAME: z.string().optional(),
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),
