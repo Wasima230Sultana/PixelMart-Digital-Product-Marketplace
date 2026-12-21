@@ -63,6 +63,8 @@ export interface ProductDocument {
   digitalAsset: DigitalAsset;
   status: ProductStatus;
   rejectionReason?: string;
+  reviewedBy?: ObjectId;
+  reviewedAt?: Date;
   averageRating: number;
   reviewCount: number;
   salesCount: number;

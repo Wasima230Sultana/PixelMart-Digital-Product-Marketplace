@@ -103,3 +103,23 @@ export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
 
 /** R2 signed download URL lifetime, in seconds (assumption A4). */
 export const SIGNED_URL_TTL_SECONDS = 300;
+
+/**
+ * Private digital assets are limited to a small, explicit allowlist. The
+ * server issues the signed PUT URL; the browser never chooses a storage key.
+ */
+export const ALLOWED_ASSET_MIME_TYPES = [
+  "application/zip",
+  "application/x-zip-compressed",
+  "application/pdf",
+  "application/epub+zip",
+  "text/plain",
+  "application/octet-stream",
+] as const;
+export type AllowedAssetMimeType = (typeof ALLOWED_ASSET_MIME_TYPES)[number];
+
+/** 100 MiB upper bound for a single digital product file. */
+export const MAX_ASSET_SIZE_BYTES = 100 * 1024 * 1024;
+
+/** Prefix of every seller-owned R2 object key (`sellers/<id>/...`). */
+export const ASSET_KEY_PREFIX = "sellers";

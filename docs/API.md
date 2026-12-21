@@ -11,60 +11,48 @@ Base URL: `http://localhost:4000/api`. Health check: `GET /health`.
 
 ## Endpoints & permissions
 
-| Method | Endpoint                           | Permission                  | Purpose                                         |
-| ------ | ---------------------------------- | --------------------------- | ----------------------------------------------- |
-| POST   | `/auth/sign-up/email`              | Public                      | Register (always creates buyer)                 |
-| POST   | `/auth/sign-in/email`              | Public                      | Log in                                          |
-| POST   | `/auth/sign-in/social`             | Public                      | Start Google OAuth (`provider: google`)         |
-| POST   | `/auth/sign-out`                   | Authenticated               | Log out                                         |
-| GET    | `/auth/get-session`                | Public/Auth                 | Session info                                    |
-| GET    | `/auth/jwks`                       | Public                      | Public keys for JWT verification                |
-| GET    | `/auth/token`                      | Authenticated (cookie)      | Exchange session cookie for a JWT               |
-| GET    | `/me`                              | Authenticated               | Current profile, role, status                   |
-| PATCH  | `/me`                              | Authenticated               | Update display name / avatar only               |
-| GET    | `/me/owned-products`               | Buyer                       | Ids of paid products (Buy Now gating)           |
-| GET    | `/products`                        | Public                      | Search/filter/sort/paginate (implemented)       |
-| GET    | `/products/highlights`             | Public                      | Featured + trending products (implemented)      |
-| GET    | `/products/:slug`                  | Public (+ optional buyer)   | Detail, seller, category, reviews (implemented) |
-| GET    | `/creators`                        | Public                      | Featured active sellers (implemented)           |
-| GET    | `/reviews`                         | Public                      | Recent visible reviews (implemented)            |
-| POST   | `/seller-applications`             | Buyer, no active app        | Submit application                              |
-| GET    | `/seller-applications/me`          | Authenticated owner         | Own application                                 |
-| GET    | `/seller-applications`             | Admin                       | List with `status` filter                       |
-| POST   | `/seller-applications/:id/approve` | Admin                       | Approve → role becomes seller                   |
-| POST   | `/seller-applications/:id/reject`  | Admin                       | Reject + reason                                 |
-| GET    | `/categories`                      | Public                      | Active categories                               |
-| GET    | `/categories/:slug`                | Public                      | Category detail                                 |
-| POST   | `/categories`                      | Admin                       | Create                                          |
-| PATCH  | `/categories/:id`                  | Admin                       | Update                                          |
-| DELETE | `/categories/:id`                  | Admin                       | Deactivate                                      |
-| GET    | `/products`                        | Public (+ optional buyer)   | Search/filter/sort/paginate                     |
-| GET    | `/products/:slug`                  | Public or owner             | Detail (+ `isOwned` for buyer)                  |
-| POST   | `/products`                        | Seller                      | Create draft                                    |
-| PATCH  | `/products/:id`                    | Seller, **owner**           | Edit (re-review on sensitive fields)            |
-| DELETE | `/products/:id`                    | Seller, **owner**           | Soft delete                                     |
-| POST   | `/products/:id/submit-for-review`  | Seller, **owner**           | → pending_review                                |
-| POST   | `/products/:id/approve`            | Admin                       | → approved                                      |
-| POST   | `/products/:id/reject`             | Admin                       | → rejected + reason                             |
-| GET    | `/seller/products`                 | Seller                      | Own products, all statuses                      |
-| POST   | `/uploads/sign`                    | Seller                      | R2 pre-signed PUT URL                           |
-| POST   | `/uploads/confirm`                 | Seller, **owner**           | Store returned `fileKey`                        |
-| GET    | `/products/:id/download`           | Buyer with paid entitlement | 300s R2 signed GET URL                          |
-| POST   | `/orders/checkout`                 | Buyer                       | Create/reuse order + Stripe session             |
-| GET    | `/orders/me`                       | Buyer                       | Own purchase history                            |
-| GET    | `/orders/:id`                      | Owner or Admin              | Order detail                                    |
-| GET    | `/seller/orders`                   | Seller                      | Own sales                                       |
-| POST   | `/payments/webhook`                | Stripe signature            | Payment events (raw body)                       |
-| POST   | `/reviews`                         | Buyer, verified purchase    | Create review                                   |
-| GET    | `/reviews?productId=`              | Public                      | Visible reviews                                 |
-| PATCH  | `/reviews/:id`                     | Buyer, **owner**            | Edit own review                                 |
-| DELETE | `/reviews/:id`                     | Buyer, **owner**            | Delete own review                               |
-| POST   | `/reviews/:id/hide`                | Admin                       | Hide review                                     |
-| GET    | `/ai/recommendations`              | Buyer                       | Gemini recommendations, DB-validated            |
-| GET    | `/dashboard/admin`                 | Admin                       | Aggregated platform stats                       |
-| GET    | `/dashboard/seller`                | Seller                      | Aggregated own stats                            |
-| GET    | `/dashboard/buyer`                 | Buyer                       | Aggregated own stats                            |
-| GET    | `/health`                          | Public                      | Liveness                                        |
+Implemented endpoints (all protected endpoints re-read the live user from MongoDB):
+
+| Method | Endpoint                          | Access                    | Purpose                                                        |
+| ------ | --------------------------------- | ------------------------- | -------------------------------------------------------------- |
+| POST   | `/auth/sign-up/email`             | Public                    | Register (always creates buyer)                                |
+| POST   | `/auth/sign-in/email`             | Public                    | Log in                                                         |
+| POST   | `/auth/sign-in/social`            | Public                    | Start Google OAuth (`provider: google`)                        |
+| POST   | `/auth/sign-out`                  | Authenticated             | Log out                                                        |
+| GET    | `/auth/get-session`               | Public/Auth               | Session info                                                   |
+| GET    | `/auth/jwks`                      | Public                    | Public keys for JWT verification                               |
+| GET    | `/auth/token`                     | Authenticated (cookie)    | Exchange session cookie for a JWT                              |
+| GET    | `/me`                             | Authenticated             | Current profile, role, status                                  |
+| PATCH  | `/me`                             | Authenticated             | Update display name / avatar only                              |
+| GET    | `/me/owned-products`              | Buyer                     | Ids of paid products (Buy Now gating)                          |
+| GET    | `/products`                       | Public (+ optional buyer) | Search/filter/sort/paginate                                    |
+| GET    | `/products/highlights`            | Public                    | Featured + trending products                                   |
+| GET    | `/products/:slug`                 | Public (+ optional buyer) | Detail with `isOwned` for a buyer                              |
+| GET    | `/categories`                     | Public                    | Active categories with product counts                          |
+| GET    | `/creators`                       | Public                    | Featured active sellers                                        |
+| GET    | `/reviews`                        | Public                    | Recent visible reviews                                         |
+| POST   | `/seller-applications`            | Buyer                     | Submit or resubmit an application                              |
+| GET    | `/seller-applications/me`         | Buyer                     | Own application (`null` when none)                             |
+| GET    | `/admin/applications`             | Admin                     | List applications (`?status=pending\|approved\|rejected`)      |
+| POST   | `/admin/applications/:id/approve` | Admin                     | Approve → applicant role becomes seller                        |
+| POST   | `/admin/applications/:id/reject`  | Admin                     | Reject (+ optional reason)                                     |
+| GET    | `/admin/categories`               | Admin                     | All categories with public product counts                      |
+| POST   | `/admin/categories`               | Admin                     | Create category                                                |
+| PATCH  | `/admin/categories/:id`           | Admin                     | Update category                                                |
+| DELETE | `/admin/categories/:id`           | Admin                     | Deactivate category                                            |
+| GET    | `/seller/products`                | Seller                    | Own products in every status                                   |
+| POST   | `/seller/products`                | Seller                    | Create draft                                                   |
+| GET    | `/seller/products/:id`            | Seller, **owner**         | Own product detail                                             |
+| PATCH  | `/seller/products/:id`            | Seller, **owner**         | Edit; sensitive edits return to review                         |
+| DELETE | `/seller/products/:id`            | Seller, **owner**         | Archive (soft delete)                                          |
+| POST   | `/seller/products/:id/submit`     | Seller, **owner**         | Draft/rejected → `pending_review`                              |
+| POST   | `/seller/uploads/sign`            | Seller                    | Scoped, short-lived R2 pre-signed PUT URL                      |
+| GET    | `/admin/products`                 | Admin                     | Products (`?status=draft\|pending_review\|approved\|rejected`) |
+| POST   | `/admin/products/:id/approve`     | Admin                     | `pending_review` → `approved`                                  |
+| POST   | `/admin/products/:id/reject`      | Admin                     | `pending_review` → `rejected` (reason required)                |
+| GET    | `/health`                         | Public                    | Liveness                                                       |
+
+Planned for later phases (not implemented yet): `/orders/checkout`, `/orders/me`, `/orders/:id`, `/seller/orders`, `/payments/webhook`, `/products/:id/download`, `/reviews` mutations, `/ai/recommendations`, `/dashboard/*`.
 
 ## Query contract: `GET /products`
 
@@ -101,12 +89,20 @@ Auth-specific errors: `401 UNAUTHORIZED`, `401 INVALID_TOKEN`, `401 TOKEN_EXPIRE
 
 All public DTOs (`packages/shared/src/catalog.ts`) omit internal ids, emails and file keys.
 
+## Management flows (implemented)
+
+**Seller applications:** a buyer submits `storeName`, `description` and `contactEmail`. Resubmission updates the existing pending/rejected document (one per user). Admin approval sets the applicant's role to `seller` and stores the seller profile; rejection keeps an optional reason. Only buyers can submit; only admins can review.
+
+**Product lifecycle:** `draft` → (seller submit) → `pending_review` → (admin) `approved` or `rejected` + reason. Editing price, description or the digital file of an `approved` product returns it to `pending_review`. `DELETE` archives (`isActive: false`). Ownership is enforced in the service for get/update/submit/archive — another seller's product returns `404`, never a `403` that would reveal it exists. Only `approved` + active + active-seller products are public.
+
+**Permissions:** strict, mutually exclusive roles. All role checks happen on the server after JWT/JWKS verification; a client-supplied `role`, `status` or user id is rejected by strict Zod schemas. The integration suite `apps/server/src/routes/management.test.ts` covers the full matrix (cross-role denials, ownership violations, status transitions, rejection reasons, scoped upload tickets, and order-item snapshot durability).
+
 ## Payment lifecycle
 
 `pending_payment` → Stripe Checkout Session → `checkout.session.completed` (signature verified on raw body) → idempotent `paid` transition → ownership established → optional `refunded` revokes ownership. `checkout.session.expired` / failed intents → `failed`. Duplicate fulfillment is prevented by unique `paymentIntentId`/`checkoutSessionId` indexes plus the partial unique `purchaseKey` index.
 
 ## File upload/download lifecycle
 
-**Upload:** seller ownership check → short-lived R2 pre-signed `PUT` → direct upload → confirm stores `digitalAsset.fileKey`. Public images go to Cloudinary; their public URLs may be stored.
+**Upload:** `POST /seller/uploads/sign` validates the file name/MIME type/size, creates a key under `sellers/<sellerId>/`, and returns `{ fileKey, uploadUrl, method: "PUT", expiresIn }`. The seller uploads directly to R2 and passes the returned `fileKey` into product create/update. The service rejects any key outside the seller's own prefix. Public images go to Cloudinary; their public URLs may be stored.
 
 **Download:** buyer entitlement check (paid order contains product) → 300-second R2 pre-signed `GET` URL. No permanent or public file URL is ever returned.

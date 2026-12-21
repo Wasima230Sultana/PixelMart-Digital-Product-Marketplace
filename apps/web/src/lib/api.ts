@@ -61,5 +61,10 @@ async function apiRequest<T>(
 
 export const apiGet = <T>(path: string): Promise<T> => apiRequest<T>(path);
 
+export const apiPost = <T>(path: string, body?: unknown): Promise<T> =>
+  apiRequest<T>(path, { method: "POST", body });
+
 export const apiPatch = <T>(path: string, body: unknown): Promise<T> =>
   apiRequest<T>(path, { method: "PATCH", body });
+
+export const apiDelete = <T>(path: string): Promise<T> => apiRequest<T>(path, { method: "DELETE" });

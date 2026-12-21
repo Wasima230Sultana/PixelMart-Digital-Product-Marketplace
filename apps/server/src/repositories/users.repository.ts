@@ -1,7 +1,7 @@
 import type { ObjectId } from "mongodb";
 import type { Role } from "@pixelmart/shared";
 import { collection } from "../db/collections.js";
-import type { UserDocument } from "../db/documents.js";
+import type { SellerProfile, UserDocument } from "../db/documents.js";
 import { toObjectId } from "../lib/ids.js";
 
 export const usersRepository = {
@@ -27,6 +27,10 @@ export const usersRepository = {
       .toArray();
   },
 
+  findById(id: string) {
+    return collection("users").findOne({ _id: toObjectId(id) });
+  },
+
   async create(document: UserDocument): Promise<UserDocument> {
     await collection("users").insertOne(document);
     return document;
@@ -36,6 +40,15 @@ export const usersRepository = {
     const result = await collection("users").updateOne(
       { _id: toObjectId(id) },
       { $set: { role, updatedAt: new Date() } },
+    );
+    return result.modifiedCount === 1;
+  },
+
+  /** Approval promotes the applicant atomically with their seller profile. */
+  async approveSeller(id: string, profile: SellerProfile): Promise<boolean> {
+    const result = await collection("users").updateOne(
+      { _id: toObjectId(id), role: "buyer" },
+      { $set: { role: "seller", sellerProfile: profile, updatedAt: new Date() } },
     );
     return result.modifiedCount === 1;
   },

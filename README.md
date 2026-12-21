@@ -53,7 +53,7 @@ The seed is idempotent and will never overwrite an existing admin password or pr
 
 ## Current status
 
-**Phases 0, 1 and 2** are implemented: workspace/tooling foundation, documentation, validated env config, error/logging infrastructure, the six collection schemas and indexes, repositories, Better Auth with a MongoDB adapter, the manual admin seed, and full auth/RBAC.
+**Phases 0–4** are implemented: workspace/tooling foundation, documentation, validated env config, error/logging infrastructure, the six collection schemas and indexes, repositories, Better Auth with a MongoDB adapter, the manual admin seed, full auth/RBAC, the public storefront, and seller/admin management.
 
 Phase 2 delivers:
 
@@ -65,7 +65,16 @@ Phase 2 delivers:
 
 Security tests pass (`npm test`): tampered/expired/`alg: none` tokens, role escalation via token claims or request bodies, blocked accounts, expired and signed-out sessions, reload persistence and ownership checks. Public API tests cover filtering, visibility rules, highlights, detail data and the dev-only seed.
 
-Later phases (seller write endpoints, payments, downloads, review creation, dashboards & AI, hardening, deployment) are **not yet implemented** and require approval before starting.
+Phases 3 and 4 add:
+
+- Admin category management (`/admin/categories`) and buyer seller applications with resubmission, rejection reasons and approval that promotes the applicant to seller (`/seller-applications`, `/admin/applications`).
+- Seller product CRUD with strict ownership (`/seller/products`) — draft → submit → `pending_review` → approved/rejected; editing price, description or the digital file of a live product returns it to review; deleting archives it.
+- Seller-only short-lived R2 PUT tickets (`/seller/uploads/sign`); every object key is scoped to `sellers/<sellerId>/` and the bucket stays private.
+- Admin moderation (`/admin/products`) with required rejection reasons. Only approved products from active sellers are public.
+- Reusable role-gated shadcn-style screens: `/apply`, `/seller/products`, `/seller/products/new`, `/seller/products/[id]/edit`, `/admin/products`, `/admin/applications`, `/admin/categories`.
+- `apps/server/src/routes/management.test.ts` covers the full permission matrix, ownership violations, status transitions, rejection reasons, scoped uploads and order-item snapshot durability.
+
+Later phases (payments/orders, downloads, review creation, dashboards & AI, hardening, deployment) are **not yet implemented** and require approval before starting.
 
 ### Where authentication lives
 

@@ -35,7 +35,7 @@ export interface ErrorEnvelope {
   };
 }
 
-function isMongoDuplicateKey(error: unknown): boolean {
+export function isMongoDuplicateKey(error: unknown): boolean {
   return (
     typeof error === "object" &&
     error !== null &&

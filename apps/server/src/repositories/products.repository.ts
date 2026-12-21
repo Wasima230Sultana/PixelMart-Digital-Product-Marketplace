@@ -1,8 +1,10 @@
 import type { ObjectId } from "mongodb";
 import type { Filter } from "mongodb";
+import type { ProductStatus } from "@pixelmart/shared";
 import { collection } from "../db/collections.js";
 import type { ProductDocument } from "../db/documents.js";
 import { toObjectId } from "../lib/ids.js";
+import { buildUpdate, type UpdatableField } from "../lib/updates.js";
 
 export const productsRepository = {
   findById(id: string) {
@@ -20,6 +22,12 @@ export const productsRepository = {
       .toArray();
   },
 
+  /** Admin moderation queue — optionally narrowed to one status. */
+  findAll(status?: ProductStatus) {
+    const filter = status ? { status } : {};
+    return collection("products").find(filter).sort({ createdAt: -1 }).toArray();
+  },
+
   findByIds(ids: ObjectId[]) {
     return collection("products")
       .find({ _id: { $in: ids } })
@@ -31,12 +39,16 @@ export const productsRepository = {
     return document;
   },
 
-  async updateById(id: string, patch: Partial<ProductDocument>): Promise<boolean> {
+  async updateById(
+    id: string,
+    patch: Partial<ProductDocument>,
+    unset: readonly UpdatableField<ProductDocument>[] = [],
+  ): Promise<boolean> {
     const { _id: _ignored, ...safePatch } = patch;
     void _ignored;
     const result = await collection("products").updateOne(
       { _id: toObjectId(id) },
-      { $set: { ...safePatch, updatedAt: new Date() } },
+      buildUpdate(safePatch, unset),
     );
     return result.modifiedCount === 1;
   },

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SessionMenu } from "@/components/auth/session-menu";
+import { DashboardLinks } from "@/components/layout/dashboard-links";
 
 export function SiteHeader() {
   return (
@@ -18,6 +19,7 @@ export function SiteHeader() {
           <Link href="/#categories" className="hidden hover:text-white md:inline">
             Categories
           </Link>
+          <DashboardLinks />
           <SessionMenu />
         </nav>
       </div>

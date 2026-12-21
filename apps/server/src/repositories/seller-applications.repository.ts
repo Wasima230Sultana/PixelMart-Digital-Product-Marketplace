@@ -1,6 +1,7 @@
 import { collection } from "../db/collections.js";
 import type { SellerApplicationDocument } from "../db/documents.js";
 import { toObjectId } from "../lib/ids.js";
+import { buildUpdate, type UpdatableField } from "../lib/updates.js";
 
 export const sellerApplicationsRepository = {
   findByUserId(userId: string) {
@@ -23,12 +24,16 @@ export const sellerApplicationsRepository = {
     return document;
   },
 
-  async updateById(id: string, patch: Partial<SellerApplicationDocument>): Promise<boolean> {
+  async updateById(
+    id: string,
+    patch: Partial<SellerApplicationDocument>,
+    unset: readonly UpdatableField<SellerApplicationDocument>[] = [],
+  ): Promise<boolean> {
     const { _id: _ignored, ...safePatch } = patch;
     void _ignored;
     const result = await collection("sellerApplications").updateOne(
       { _id: toObjectId(id) },
-      { $set: { ...safePatch, updatedAt: new Date() } },
+      buildUpdate(safePatch, unset),
     );
     return result.modifiedCount === 1;
   },
