@@ -53,7 +53,7 @@ The seed is idempotent and will never overwrite an existing admin password or pr
 
 ## Current status
 
-**Phases 0–4** are implemented: workspace/tooling foundation, documentation, validated env config, error/logging infrastructure, the six collection schemas and indexes, repositories, Better Auth with a MongoDB adapter, the manual admin seed, full auth/RBAC, the public storefront, and seller/admin management.
+**Phases 0–5** are implemented: workspace/tooling foundation, documentation, validated env config, error/logging infrastructure, the six collection schemas and indexes, repositories, Better Auth with a MongoDB adapter, the manual admin seed, full auth/RBAC, the public storefront, seller/admin management, and buyer cart/checkout/payments.
 
 Phase 2 delivers:
 
@@ -76,20 +76,29 @@ Phases 3 and 4 add:
 
 The catalog now supports combined search, category, price, rating and file-type filters with all five sort options, Mongo-backed pagination and URL-synchronized controls (`apps/server/src/routes/catalog-filters.test.ts`). Private downloads are available via `/products/:id/download` — they still require a paid order, and the local storage endpoints recheck entitlement before streaming (never from a public path).
 
-Later phases (payments/orders checkout, review creation, dashboards & AI, hardening, deployment) are **not yet implemented** and require approval before starting.
+Phase 5 adds buyer cart and Stripe payments (no webhook):
+
+- A `localStorage`-backed cart (`/cart`) with add-to-cart buttons on catalog cards and product detail pages; `/checkout` is buyer-gated and recalculates all totals on the server.
+- `POST /api/orders/checkout` creates or renews a `pending_payment` order and Stripe Checkout Session using `STRIPE_SECRET_KEY`, and returns the public `STRIPE_PUBLISHABLE_KEY` for Stripe.js redirect (with Checkout URL fallback). Owned products are blocked with `409 ALREADY_OWNED`.
+- `POST /api/orders/verify` retrieves the Checkout Session from Stripe on the success return, checks `paid`/amount/currency and order ownership, and performs an atomic `pending_payment → paid` transition. Unique indexes and the partial unique `purchaseKey` index prevent duplicate fulfillment; replayed calls are no-ops. Downloads unlock only after verification.
+- Reusable `/checkout/success`, `/checkout/failed`, `/checkout/cancel` pages and `/orders` purchase history with re-download; `apps/server/src/routes/orders.test.ts` covers the full payment matrix.
+
+Later phases (review creation, dashboards & AI, hardening, deployment) are **not yet implemented** and require approval before starting.
 
 ### Where authentication lives
 
-| Concern            | File                                                                                                          |
-| ------------------ | ------------------------------------------------------------------------------------------------------------- |
-| Better Auth setup  | `apps/server/src/auth/auth.ts`                                                                                |
-| JWT/JWKS + RBAC    | `apps/server/src/auth/verify.ts`                                                                              |
-| Protected profile  | `apps/server/src/routes/me.ts`                                                                                |
-| Ownership guards   | `apps/server/src/lib/ownership.ts`                                                                            |
-| Browser auth       | `apps/web/src/lib/auth-client.ts`, `apps/web/src/lib/api.ts`                                                  |
-| Auth screens       | `apps/web/src/components/auth/`                                                                               |
-| Public catalog API | `apps/server/src/services/catalog.service.ts`, `apps/server/src/routes/public.ts`                             |
-| Storefront         | `apps/web/src/components/home/`, `apps/web/src/components/products/`, `apps/web/src/hooks/use-public-data.ts` |
+| Concern            | File                                                                                                                                |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Better Auth setup  | `apps/server/src/auth/auth.ts`                                                                                                      |
+| JWT/JWKS + RBAC    | `apps/server/src/auth/verify.ts`                                                                                                    |
+| Protected profile  | `apps/server/src/routes/me.ts`                                                                                                      |
+| Ownership guards   | `apps/server/src/lib/ownership.ts`                                                                                                  |
+| Browser auth       | `apps/web/src/lib/auth-client.ts`, `apps/web/src/lib/api.ts`                                                                        |
+| Auth screens       | `apps/web/src/components/auth/`                                                                                                     |
+| Public catalog API | `apps/server/src/services/catalog.service.ts`, `apps/server/src/routes/public.ts`                                                   |
+| Storefront         | `apps/web/src/components/home/`, `apps/web/src/components/products/`, `apps/web/src/hooks/use-public-data.ts`                       |
+| Cart / checkout    | `apps/web/src/lib/cart.tsx`, `apps/web/src/lib/orders-api.ts`, `apps/web/src/components/cart/`, `apps/web/src/components/checkout/` |
+| Orders & payments  | `apps/server/src/services/order.service.ts`, `apps/server/src/lib/stripe.ts`, `apps/server/src/routes/orders.ts`                    |
 
 ## Rules reminder
 

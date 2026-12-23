@@ -48,12 +48,16 @@ Implemented endpoints (all protected endpoints re-read the live user from MongoD
 | POST   | `/seller/products/:id/submit`     | Seller, **owner**         | Draft/rejected → `pending_review`                              |
 | POST   | `/seller/uploads/sign`            | Seller                    | Scoped, short-lived PUT URL (R2 or local dev)                  |
 | GET    | `/products/:id/download`          | Authenticated, paid owner | Short-lived private download URL                               |
+| POST   | `/orders/checkout`                | Buyer                     | Create/reuse order + Stripe Checkout Session                   |
+| POST   | `/orders/verify`                  | Authenticated             | Verify Stripe session from return URL; fulfill idempotently    |
+| GET    | `/orders/me`                      | Authenticated             | Own order history                                              |
+| GET    | `/orders/:id`                     | Authenticated, **owner**  | Own order detail                                               |
 | GET    | `/admin/products`                 | Admin                     | Products (`?status=draft\|pending_review\|approved\|rejected`) |
 | POST   | `/admin/products/:id/approve`     | Admin                     | `pending_review` → `approved`                                  |
 | POST   | `/admin/products/:id/reject`      | Admin                     | `pending_review` → `rejected` (reason required)                |
 | GET    | `/health`                         | Public                    | Liveness                                                       |
 
-Planned for later phases (not implemented yet): `/orders/checkout`, `/orders/me`, `/orders/:id`, `/seller/orders`, `/payments/webhook`, `/reviews` mutations, `/ai/recommendations`, `/dashboard/*`.
+Planned for later phases (not implemented yet): `/seller/orders`, `/reviews` mutations, `/ai/recommendations`, `/dashboard/*`.
 
 ## Query contract: `GET /products`
 
@@ -100,9 +104,15 @@ All public DTOs (`packages/shared/src/catalog.ts`) omit internal ids, emails and
 
 **Permissions:** strict, mutually exclusive roles. All role checks happen on the server after JWT/JWKS verification; a client-supplied `role`, `status` or user id is rejected by strict Zod schemas. The integration suite `apps/server/src/routes/management.test.ts` covers the full matrix (cross-role denials, ownership violations, status transitions, rejection reasons, scoped upload tickets, and order-item snapshot durability).
 
-## Payment lifecycle
+## Payment lifecycle (Stripe, no webhook)
 
-`pending_payment` → Stripe Checkout Session → `checkout.session.completed` (signature verified on raw body) → idempotent `paid` transition → ownership established → optional `refunded` revokes ownership. `checkout.session.expired` / failed intents → `failed`. Duplicate fulfillment is prevented by unique `paymentIntentId`/`checkoutSessionId` indexes plus the partial unique `purchaseKey` index.
+`pending_payment` → `POST /orders/checkout` returns `{ orderId, orderNumber, total, currency, sessionId, checkoutUrl, publishableKey }`; the browser redirects through Stripe.js using the **publishable key** (URL fallback). Stripe redirects to `/checkout/success?session_id=...` (or `/checkout/cancel`).
+
+On the success return, `POST /orders/verify` with `{ sessionId }` asks Express to retrieve the session from Stripe using `STRIPE_SECRET_KEY` and check `status === "complete"`, `payment_status === "paid"`, and that `amount_total`/`currency` match the server-computed order. Only then does an atomic compare-and-set (`pending_payment → paid`, bound to `checkoutSessionId`) establish download entitlement and increment each product's `salesCount` once. No webhook endpoint or `STRIPE_WEBHOOK_SECRET` is used.
+
+- `409 ALREADY_OWNED` when any cart product is already in a paid order; unique sparse `checkoutSessionId`/`paymentIntentId` indexes plus the partial unique `purchaseKey` index (multi-key safe for multi-item carts) prevent duplicate fulfillment under concurrency or replayed verify calls.
+- `expired` or `complete`/`unpaid` sessions move the order to `failed` without granting downloads.
+- Cancelling leaves `pending_payment` intact so retrying reuses the same order with a renewed Stripe session and refreshed item snapshots (FR-22).
 
 ## File upload/download lifecycle
 

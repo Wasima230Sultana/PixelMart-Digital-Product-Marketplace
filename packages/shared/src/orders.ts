@@ -44,7 +44,12 @@ export interface PaymentVerificationResult {
 export const checkoutSchema = z
   .object({
     productIds: z
-      .array(z.string().trim().regex(/^[a-fA-F0-9]{24}$/, "Must be a 24-character hex id"))
+      .array(
+        z
+          .string()
+          .trim()
+          .regex(/^[a-fA-F0-9]{24}$/, "Must be a 24-character hex id"),
+      )
       .min(1)
       .max(20)
       .refine((ids) => new Set(ids).size === ids.length, "Products must be unique"),

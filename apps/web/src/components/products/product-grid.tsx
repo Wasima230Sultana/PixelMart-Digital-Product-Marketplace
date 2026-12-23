@@ -1,8 +1,11 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import type { ProductSummary } from "@pixelmart/shared";
 import { EmptyPanel, ErrorPanel } from "@/components/ui/state-panel";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useRole } from "@/hooks/use-role";
+import { apiGet } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { ProductCard } from "./product-card";
 
@@ -17,7 +20,24 @@ export function ProductGrid({
   error: string | null;
   wide?: boolean;
 }) {
+  const { role } = useRole();
+  const [ownedIds, setOwnedIds] = useState<Set<string>>(new Set());
   const columns = cn("grid gap-5 sm:grid-cols-2 lg:grid-cols-3", wide && "xl:grid-cols-4");
+
+  useEffect(() => {
+    if (role !== "buyer") return;
+    let active = true;
+    apiGet<{ productIds: string[] }>("/api/me/owned-products")
+      .then((result) => {
+        if (active) setOwnedIds(new Set(result.productIds));
+      })
+      .catch(() => {
+        if (active) setOwnedIds(new Set());
+      });
+    return () => {
+      active = false;
+    };
+  }, [role, items]);
 
   if (loading) {
     return (
@@ -50,7 +70,11 @@ export function ProductGrid({
   return (
     <div className={columns}>
       {items.map((product) => (
-        <ProductCard key={product.id} product={product} />
+        <ProductCard
+          key={product.id}
+          product={product}
+          isOwned={role === "buyer" && ownedIds.has(product.id)}
+        />
       ))}
     </div>
   );

@@ -23,8 +23,13 @@ export function DashboardLinks() {
     );
   }
   return (
-    <Link href="/apply" className="hidden hover:text-white md:inline">
-      Sell
-    </Link>
+    <>
+      <Link href="/orders" className="hidden hover:text-white md:inline">
+        Purchases
+      </Link>
+      <Link href="/apply" className="hidden hover:text-white md:inline">
+        Sell
+      </Link>
+    </>
   );
 }

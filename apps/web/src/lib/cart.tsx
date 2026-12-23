@@ -54,8 +54,16 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    setItems(readStoredItems());
-    setHydrated(true);
+    // Hydrate after the first paint so SSR and client markup match.
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      setItems(readStoredItems());
+      setHydrated(true);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {

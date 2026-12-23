@@ -6,12 +6,14 @@ import {
   ArrowLeft,
   CheckCircle2,
   Download,
+  Loader2,
   LockKeyhole,
   ShieldCheck,
   ShoppingBag,
 } from "lucide-react";
 import type { ProductDetail } from "@pixelmart/shared";
 import { formatUsd } from "@/lib/catalog";
+import { AddToCartButtonFull } from "@/components/cart/add-to-cart-button";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,12 +21,50 @@ import { Rating } from "@/components/ui/rating";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorPanel } from "@/components/ui/state-panel";
 import { usePublicData } from "@/hooks/use-public-data";
+import { downloadPurchasedProduct, orderApi, redirectToStripeCheckout } from "@/lib/orders-api";
+import type { CartItem } from "@/lib/cart";
 
 export function ProductDetailView({ slug }: { slug: string }) {
   const { data, error, loading } = usePublicData<ProductDetail>(
     `/api/products/${encodeURIComponent(slug)}`,
   );
-  const [notice, setNotice] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const cartItem = (product: ProductDetail): CartItem => ({
+    id: product.id,
+    slug: product.slug,
+    title: product.title,
+    price: product.price,
+    currency: product.currency,
+    coverImageUrl: product.coverImageUrl,
+    sellerName: product.seller.storeName,
+  });
+
+  async function buyNow(product: ProductDetail): Promise<void> {
+    setBusy(true);
+    setActionError(null);
+    try {
+      const checkout = await orderApi.checkout([product.id]);
+      await redirectToStripeCheckout(checkout);
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : "Could not start checkout");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function download(product: ProductDetail): Promise<void> {
+    setBusy(true);
+    setActionError(null);
+    try {
+      await downloadPurchasedProduct(product.id);
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : "Could not prepare the download");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   if (loading) {
     return (
@@ -130,29 +170,37 @@ export function ProductDetailView({ slug }: { slug: string }) {
           <div className="mt-7 rounded-xl border border-white/10 bg-ink-900/70 p-5">
             <p className="text-xs uppercase tracking-wide text-slate-500">Price</p>
             <p className="mt-1 text-3xl font-semibold text-brand-400">{formatUsd(data.price)}</p>
-            <Button
-              className="mt-4 w-full"
-              size="lg"
-              disabled={data.isOwned}
-              onClick={() =>
-                setNotice("Checkout opens in the next phase. Your purchase is not charged.")
-              }
-            >
-              {data.isOwned ? (
-                <>
+            {data.isOwned ? (
+              <div className="mt-4 space-y-2">
+                <Button variant="outline" className="w-full" size="lg" disabled>
                   <CheckCircle2 className="h-4 w-4" />
                   Already purchased
-                </>
-              ) : (
-                <>
-                  <ShoppingBag className="h-4 w-4" />
+                </Button>
+                <Button className="w-full" size="lg" disabled={busy} onClick={() => download(data)}>
+                  {busy ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Download className="h-4 w-4" />
+                  )}
+                  Download file
+                </Button>
+              </div>
+            ) : (
+              <div className="mt-4 space-y-2">
+                <Button className="w-full" size="lg" disabled={busy} onClick={() => buyNow(data)}>
+                  {busy ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <ShoppingBag className="h-4 w-4" />
+                  )}
                   Buy now
-                </>
-              )}
-            </Button>
-            {notice && (
-              <Alert variant="info" className="mt-3">
-                {notice}
+                </Button>
+                <AddToCartButtonFull product={cartItem(data)} />
+              </div>
+            )}
+            {actionError && (
+              <Alert variant="error" className="mt-3">
+                {actionError}
               </Alert>
             )}
             <p className="mt-3 flex items-center gap-2 text-xs text-slate-500">

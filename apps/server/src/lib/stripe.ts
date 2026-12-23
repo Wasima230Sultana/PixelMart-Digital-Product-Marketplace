@@ -42,7 +42,11 @@ function toForm(value: Record<string, string | number | undefined>): URLSearchPa
   return form;
 }
 
-async function stripeRequest<T>(path: string, secretKey: string, form?: URLSearchParams): Promise<T> {
+async function stripeRequest<T>(
+  path: string,
+  secretKey: string,
+  form?: URLSearchParams,
+): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${STRIPE_API}${path}`, {
@@ -90,16 +94,14 @@ export function createStripeGateway(secretKey: string): StripeGateway {
         form.set(`line_items[${index}][price_data][product_data][name]`, item.name);
       });
 
-      return stripeRequest<{ id: string; url: string }>(
-        "/checkout/sessions",
-        secretKey,
-        form,
-      ).then((session) => {
-        if (!session.id || !session.url) {
-          throw new AppError(502, "PAYMENT_PROVIDER_ERROR", "Payment session was incomplete");
-        }
-        return { id: session.id, url: session.url };
-      });
+      return stripeRequest<{ id: string; url: string }>("/checkout/sessions", secretKey, form).then(
+        (session) => {
+          if (!session.id || !session.url) {
+            throw new AppError(502, "PAYMENT_PROVIDER_ERROR", "Payment session was incomplete");
+          }
+          return { id: session.id, url: session.url };
+        },
+      );
     },
 
     retrieveCheckoutSession(sessionId) {
@@ -132,8 +134,7 @@ export function paymentReturnUrls(): { successUrl: string; cancelUrl: string; fa
   const env = loadEnv();
   return {
     successUrl:
-      env.STRIPE_SUCCESS_URL ??
-      `${env.APP_URL}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
+      env.STRIPE_SUCCESS_URL ?? `${env.APP_URL}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
     cancelUrl: env.STRIPE_CANCEL_URL ?? `${env.APP_URL}/checkout/cancel`,
     failedUrl: env.STRIPE_FAILED_URL ?? `${env.APP_URL}/checkout/failed`,
   };

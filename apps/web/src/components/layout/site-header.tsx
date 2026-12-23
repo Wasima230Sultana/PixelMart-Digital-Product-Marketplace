@@ -20,6 +20,7 @@ export function SiteHeader() {
           <Link href="/#categories" className="hidden hover:text-white md:inline">
             Categories
           </Link>
+          <CartLink />
           <DashboardLinks />
           <SessionMenu />
         </nav>

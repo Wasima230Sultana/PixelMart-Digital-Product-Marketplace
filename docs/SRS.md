@@ -47,7 +47,7 @@ See `NON-FUNCTIONAL-REQUIREMENTS.md` for performance, security, reliability, and
 3. No additional application collections without explicit approval.
 4. Never trust frontend roles or user IDs; verify JWT signatures via JWKS; check current DB status/permissions.
 5. Enforce ownership in backend services.
-6. Store digital files privately; verify payments through backend webhooks; prevent duplicate fulfillment.
+6. Store digital files privately; verify payments on the server via the Stripe API on the success return (no webhook); prevent duplicate fulfillment.
 7. No hardcoded dashboard statistics — all values come from aggregations.
 8. Secrets only via environment variables.
 9. Strict TypeScript, no console errors, no broken routes on refresh.
@@ -55,16 +55,16 @@ See `NON-FUNCTIONAL-REQUIREMENTS.md` for performance, security, reliability, and
 
 ## 7. Locked technology decisions
 
-| Concern       | Decision                                                                                         |
-| ------------- | ------------------------------------------------------------------------------------------------ |
-| Client        | Next.js App Router, TypeScript, Tailwind CSS, shadcn/ui, Framer Motion                           |
-| Server        | Express.js, TypeScript, modular routes/controllers/services/repositories                         |
-| Database      | MongoDB Native Driver (no ODM)                                                                   |
-| Auth          | Better Auth + MongoDB adapter, JWT/JWKS verification, role from application DB                   |
-| Payment       | **Stripe**, Checkout + signed webhook, **USD** only                                              |
-| Public images | **Cloudinary** (public URLs stored in Mongo)                                                     |
-| Digital files | **Cloudflare R2** private bucket (object keys stored in Mongo, short-lived signed download URLs) |
-| AI            | Gemini API called only from Express                                                              |
+| Concern       | Decision                                                                                                          |
+| ------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Client        | Next.js App Router, TypeScript, Tailwind CSS, shadcn/ui, Framer Motion                                            |
+| Server        | Express.js, TypeScript, modular routes/controllers/services/repositories                                          |
+| Database      | MongoDB Native Driver (no ODM)                                                                                    |
+| Auth          | Better Auth + MongoDB adapter, JWT/JWKS verification, role from application DB                                    |
+| Payment       | **Stripe**, Checkout with publishable + secret keys and session verification on return (no webhook), **USD** only |
+| Public images | **Cloudinary** (public URLs stored in Mongo)                                                                      |
+| Digital files | **Cloudflare R2** private bucket (object keys stored in Mongo, short-lived signed download URLs)                  |
+| AI            | Gemini API called only from Express                                                                               |
 
 ## 8. Key definitions
 

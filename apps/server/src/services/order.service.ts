@@ -229,7 +229,10 @@ export async function verifyPayment(
     throw conflict("Payment amount does not match this order");
   }
 
-  if (session.status === "expired" || (session.status === "complete" && session.payment_status !== "paid")) {
+  if (
+    session.status === "expired" ||
+    (session.status === "complete" && session.payment_status !== "paid")
+  ) {
     await ordersRepository.markFailed(orderId);
     return { status: "failed", order: toOrderView((await ordersRepository.findById(orderId))!) };
   }
@@ -239,7 +242,7 @@ export async function verifyPayment(
     return { status: order.status, order: toOrderView(order) };
   }
 
-  let fulfilled = false;
+  let fulfilled: boolean;
   try {
     fulfilled = await ordersRepository.markPaid(orderId, sessionId, session.payment_intent);
   } catch (error) {

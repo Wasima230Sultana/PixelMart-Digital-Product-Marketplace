@@ -181,14 +181,8 @@ describe("buyer checkout, verified payment fulfillment and order ownership", () 
       })
       .expect(201);
     const id = created.body.data.id as string;
-    await request(app)
-      .post(`/api/seller/products/${id}/submit`)
-      .set(auth(sellerToken))
-      .expect(200);
-    await request(app)
-      .post(`/api/admin/products/${id}/approve`)
-      .set(auth(adminToken))
-      .expect(200);
+    await request(app).post(`/api/seller/products/${id}/submit`).set(auth(sellerToken)).expect(200);
+    await request(app).post(`/api/admin/products/${id}/approve`).set(auth(adminToken)).expect(200);
     return id;
   }
 
@@ -215,7 +209,10 @@ describe("buyer checkout, verified payment fulfillment and order ownership", () 
       .set(auth(buyerToken))
       .send({ productIds: [productA, productA] })
       .expect(400);
-    await request(app).post("/api/orders/checkout").send({ productIds: [productA] }).expect(401);
+    await request(app)
+      .post("/api/orders/checkout")
+      .send({ productIds: [productA] })
+      .expect(401);
   });
 
   it("grants downloads and ownership only after a verified paid session, idempotently", async () => {
@@ -237,10 +234,7 @@ describe("buyer checkout, verified payment fulfillment and order ownership", () 
     expect(pending.body.data.items).toHaveLength(2);
 
     // No entitlement before verification.
-    await request(app)
-      .get(`/api/products/${productA}/download`)
-      .set(auth(buyerToken))
-      .expect(403);
+    await request(app).get(`/api/products/${productA}/download`).set(auth(buyerToken)).expect(403);
     expect(
       (await request(app).get("/api/me/owned-products").set(auth(buyerToken)).expect(200)).body.data
         .productIds,
@@ -253,10 +247,7 @@ describe("buyer checkout, verified payment fulfillment and order ownership", () 
       .send({ sessionId })
       .expect(200);
     expect(open.body.data.status).toBe("pending_payment");
-    await request(app)
-      .get(`/api/products/${productA}/download`)
-      .set(auth(buyerToken))
-      .expect(403);
+    await request(app).get(`/api/products/${productA}/download`).set(auth(buyerToken)).expect(403);
 
     // Another buyer cannot verify this session.
     await request(app)
@@ -286,7 +277,10 @@ describe("buyer checkout, verified payment fulfillment and order ownership", () 
     ).toEqual(expect.arrayContaining([productA, productB]));
 
     const sales = await (async () => {
-      const docs = await db.collection("products").find({ _id: { $in: [new ObjectId(productA), new ObjectId(productB)] } }).toArray();
+      const docs = await db
+        .collection("products")
+        .find({ _id: { $in: [new ObjectId(productA), new ObjectId(productB)] } })
+        .toArray();
       return docs.map((doc) => doc.salesCount);
     })();
     expect(sales).toEqual([1, 1]);
@@ -362,10 +356,7 @@ describe("buyer checkout, verified payment fulfillment and order ownership", () 
       .send({ sessionId: expired.body.data.sessionId })
       .expect(200);
     expect(expiredResult.body.data.status).toBe("failed");
-    await request(app)
-      .get(`/api/products/${productB}/download`)
-      .set(auth(token))
-      .expect(403);
+    await request(app).get(`/api/products/${productB}/download`).set(auth(token)).expect(403);
 
     // Retry after failure creates a fresh checkout.
     const retry = await request(app)
@@ -393,10 +384,7 @@ describe("buyer checkout, verified payment fulfillment and order ownership", () 
       .set(auth(token))
       .send({ sessionId: mismatch.body.data.sessionId })
       .expect(409);
-    await request(app)
-      .get(`/api/products/${productB}/download`)
-      .set(auth(token))
-      .expect(403);
+    await request(app).get(`/api/products/${productB}/download`).set(auth(token)).expect(403);
   });
 
   it("scopes order history and detail reads to the owning buyer", async () => {

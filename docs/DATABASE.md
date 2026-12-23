@@ -62,18 +62,18 @@ Indexes: `userId` unique, `{ status: 1, submittedAt: -1 }`.
 
 ## 5. `orders`
 
-| Field                                    | Type                                                        | Notes                                 |
-| ---------------------------------------- | ----------------------------------------------------------- | ------------------------------------- |
-| `_id`                                    | ObjectId                                                    |                                       |
-| `orderNumber`                            | string                                                      | Unique, human-readable                |
-| `buyerId`                                | ObjectId → users._id                                        | Ownership scope                       |
-| `items[]`                                | `{ productId, sellerId, title, price, currency, fileName }` | Embedded snapshot                     |
-| `subtotal`, `total`, `currency`          | number, number, `'USD'`                                     | Server-computed                       |
-| `status`                                 | `'pending_payment' \| 'paid' \| 'failed' \| 'refunded'`     |                                       |
-| `paymentProvider`                        | `'stripe'`                                                  |                                       |
-| `paymentIntentId?`, `checkoutSessionId?` | string                                                      | Unique sparse — webhook idempotency   |
-| `purchaseKey`                            | string                                                      | `${buyerId}:${productId}` — see below |
-| `paidAt?`, `createdAt`, `updatedAt`      | Date                                                        |                                       |
+| Field                                    | Type                                                        | Notes                                          |
+| ---------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------- |
+| `_id`                                    | ObjectId                                                    |                                                |
+| `orderNumber`                            | string                                                      | Unique, human-readable                         |
+| `buyerId`                                | ObjectId → users._id                                        | Ownership scope                                |
+| `items[]`                                | `{ productId, sellerId, title, price, currency, fileName }` | Embedded snapshot                              |
+| `subtotal`, `total`, `currency`          | number, number, `'USD'`                                     | Server-computed                                |
+| `status`                                 | `'pending_payment' \| 'paid' \| 'failed' \| 'refunded'`     |                                                |
+| `paymentProvider`                        | `'stripe'`                                                  |                                                |
+| `paymentIntentId?`, `checkoutSessionId?` | string                                                      | Unique sparse — webhook idempotency            |
+| `purchaseKey`                            | string \| string[]                                          | `${buyerId}:${productId}` per item — see below |
+| `paidAt?`, `createdAt`, `updatedAt`      | Date                                                        |                                                |
 
 Indexes:
 
@@ -82,7 +82,7 @@ Indexes:
 - `checkoutSessionId` unique sparse
 - `{ buyerId: 1, status: 1, 'items.productId': 1 }` — ownership checks
 - `{ createdAt: -1 }`
-- **Partial unique index** `{ purchaseKey: 1 }` with `partialFilterExpression: { status: 'paid' }` — at most one paid purchase of a product per buyer, including under concurrent webhooks.
+- **Partial unique index** `{ purchaseKey: 1 }` with `partialFilterExpression: { status: 'paid' }` — multikey when an order contains several items, so at most one paid purchase of each product per buyer, including under concurrent verification calls.
 
 ## 6. `reviews`
 
@@ -119,4 +119,4 @@ All dashboard values are computed from these pipelines; no literals are rendered
 
 - **File upload:** server checks seller ownership → issues R2 pre-signed PUT → client uploads → `/uploads/confirm` stores `digitalAsset.fileKey`.
 - **Download:** server checks paid order ownership → issues 300-second R2 pre-signed GET URL. Mongo never stores a download URL.
-- **Payment:** order `pending_payment` → Stripe Checkout → signed webhook → idempotent `paid` transition → ownership established.
+- **Payment:** order `pending_payment` → Stripe Checkout → verified session retrieval on the success return (no webhook) → idempotent `paid` transition → ownership established.

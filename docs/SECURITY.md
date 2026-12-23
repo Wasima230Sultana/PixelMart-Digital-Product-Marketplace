@@ -32,12 +32,13 @@
 - Idempotent: if the email is already an admin → no-op; if it is a non-admin → abort (no silent promotion); existing admin passwords are never overwritten.
 - No Better Auth admin plugin is exposed to the client; no password is logged or placed in frontend code.
 
-## Payment security
+## Payment security (Stripe, no webhook)
 
-- All prices/currency computed server-side from MongoDB; client-supplied prices ignored.
-- Webhook signature verified against the **raw** request body using `express.raw()` mounted before the JSON parser on that route.
-- Idempotency via unique sparse `paymentIntentId` and `checkoutSessionId` indexes, plus the partial unique `purchaseKey` index for `status: paid`.
-- Duplicate paid orders are refunded, never double-fulfilled.
+- All prices/currency computed server-side from MongoDB; client-supplied prices ignored (`checkoutSchema` accepts `productIds` only).
+- `STRIPE_SECRET_KEY` stays on the server; only the public `STRIPE_PUBLISHABLE_KEY` is returned to the browser for Stripe.js redirect.
+- `POST /orders/verify` retrieves the Checkout Session directly from Stripe with the secret key, requires an authenticated buyer who owns the order bound to that `checkoutSessionId`, and verifies `status=complete`, `payment_status=paid`, `amount_total` and `currency` before fulfillment.
+- Fulfillment is a compare-and-set transition (`pending_payment → paid`) guarded by unique sparse `paymentIntentId`/`checkoutSessionId` indexes and the partial unique `purchaseKey` index (multi-key for cart orders). Replayed verification is a no-op; duplicated purchases are blocked, never double-fulfilled.
+- Downloads remain gated by paid orders via `GET /products/:id/download`; unpaid, expired or failed orders never unlock files.
 
 ## File security
 
