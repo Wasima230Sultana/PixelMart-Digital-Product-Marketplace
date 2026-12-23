@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SessionMenu } from "@/components/auth/session-menu";
+import { CartLink } from "@/components/layout/cart-link";
 import { DashboardLinks } from "@/components/layout/dashboard-links";
 
 export function SiteHeader() {

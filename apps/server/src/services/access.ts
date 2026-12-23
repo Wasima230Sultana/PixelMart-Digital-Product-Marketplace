@@ -10,3 +10,9 @@ export async function requireRole(userId: string, role: Role): Promise<void> {
   const user = await usersRepository.findById(userId);
   if (!user || user.status !== "active" || user.role !== role) throw forbidden();
 }
+
+/** Used when an action is bound to an order rather than the current role. */
+export async function requireActiveUser(userId: string): Promise<void> {
+  const user = await usersRepository.findById(userId);
+  if (!user || user.status !== "active") throw forbidden();
+}

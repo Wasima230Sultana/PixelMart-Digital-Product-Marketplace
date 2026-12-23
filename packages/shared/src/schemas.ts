@@ -128,13 +128,6 @@ export const productQuerySchema = z
   })
   .strict();
 
-/** Client supplies only a product id — totals are computed server-side. */
-export const checkoutSchema = z
-  .object({
-    productId: objectIdLike,
-  })
-  .strict();
-
 export const reviewCreateSchema = z
   .object({
     productId: objectIdLike,

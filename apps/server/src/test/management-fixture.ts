@@ -70,6 +70,11 @@ export async function createManagementFixture(
   process.env.R2_ACCESS_KEY_ID = "test-access-key";
   process.env.R2_SECRET_ACCESS_KEY = "test-secret-key";
   process.env.R2_BUCKET_NAME = "test-private-bucket";
+  process.env.STRIPE_PUBLISHABLE_KEY = "pk_test_pixelmart_unit_test";
+  process.env.STRIPE_SECRET_KEY = "sk_test_pixelmart_unit_test";
+  process.env.STRIPE_SUCCESS_URL = "http://localhost:3000/checkout/success?session_id={CHECKOUT_SESSION_ID}";
+  process.env.STRIPE_CANCEL_URL = "http://localhost:3000/checkout/cancel";
+  process.env.STRIPE_FAILED_URL = "http://localhost:3000/checkout/failed";
   if (options.storageProvider) process.env.STORAGE_PROVIDER = options.storageProvider;
   else delete process.env.STORAGE_PROVIDER;
   if (options.localDir) process.env.LOCAL_STORAGE_DIR = options.localDir;

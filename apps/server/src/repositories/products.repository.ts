@@ -61,4 +61,9 @@ export const productsRepository = {
   async countPublic(filter: Filter<ProductDocument>): Promise<number> {
     return collection("products").countDocuments(filter);
   },
+
+  /** Called once per item on the winning payment fulfillment transition. */
+  async incrementSalesCount(id: string, by = 1): Promise<void> {
+    await collection("products").updateOne({ _id: toObjectId(id) }, { $inc: { salesCount: by } });
+  },
 };

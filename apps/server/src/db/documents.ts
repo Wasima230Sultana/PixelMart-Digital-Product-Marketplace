@@ -110,7 +110,8 @@ export interface OrderDocument {
   paymentProvider: "stripe";
   paymentIntentId?: string;
   checkoutSessionId?: string;
-  purchaseKey: string;
+  /** One key per item (`buyerId:productId`); array for multi-item carts. */
+  purchaseKey: string | string[];
   paidAt?: Date;
   createdAt: Date;
   updatedAt: Date;

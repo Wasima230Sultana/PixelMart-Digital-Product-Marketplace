@@ -10,6 +10,7 @@ import { adminRouter } from "./routes/admin.js";
 import { healthRouter } from "./routes/health.js";
 import { localStorageRouter } from "./routes/local-storage.js";
 import { meRouter } from "./routes/me.js";
+import { ordersRouter } from "./routes/orders.js";
 import { publicRouter } from "./routes/public.js";
 import { sellerApplicationsRouter } from "./routes/seller-applications.js";
 import { sellerRouter } from "./routes/seller.js";
@@ -35,6 +36,7 @@ export function createApp(): Express {
   app.use(express.json({ limit: "1mb" }));
   app.use("/health", healthRouter);
   app.use("/api/me", meRouter);
+  app.use("/api/orders", ordersRouter);
   app.use("/api/seller-applications", sellerApplicationsRouter);
   app.use("/api/seller", sellerRouter);
   app.use("/api/admin", adminRouter);

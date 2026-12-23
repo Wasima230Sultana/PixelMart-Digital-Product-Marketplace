@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
+import { CartProvider } from "@/lib/cart";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -15,9 +16,11 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="antialiased">
-        <SiteHeader />
-        <div className="min-h-[calc(100vh-4rem)]">{children}</div>
-        <SiteFooter />
+        <CartProvider>
+          <SiteHeader />
+          <div className="min-h-[calc(100vh-4rem)]">{children}</div>
+          <SiteFooter />
+        </CartProvider>
       </body>
     </html>
   );
