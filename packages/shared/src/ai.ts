@@ -8,7 +8,10 @@ export const recommendationQuerySchema = z
     /** Optional buyer interest, e.g. "minimal icon packs". */
     q: z.string().trim().min(1).max(120).optional(),
     /** Optional product being viewed; recommendations are similar and exclude it. */
-    productId: z.string().regex(/^[a-f\d]{24}$/i, "Invalid product id").optional(),
+    productId: z
+      .string()
+      .regex(/^[a-f\d]{24}$/i, "Invalid product id")
+      .optional(),
     limit: z.coerce.number().int().min(1).max(8).default(4),
   })
   .strict();

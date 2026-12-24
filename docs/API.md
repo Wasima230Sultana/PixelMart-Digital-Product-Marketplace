@@ -57,7 +57,7 @@ Implemented endpoints (all protected endpoints re-read the live user from MongoD
 | POST   | `/admin/products/:id/reject`      | Admin                     | `pending_review` → `rejected` (reason required)                |
 | GET    | `/health`                         | Public                    | Liveness                                                       |
 
-Planned for later phases (not implemented yet): `/seller/orders`, `/reviews` mutations, `/ai/recommendations`.
+Planned for later phases (not implemented yet): `/seller/orders`, `/reviews` mutations.
 
 ## Query contract: `GET /products`
 
@@ -137,3 +137,17 @@ All `/api/dashboard/*` endpoints require JWKS/session authentication, re-read th
 - `/dashboard/overview?range=30d|90d|12m` (default `30d`) uses `$match`, `$unwind`, `$group`, `$lookup`, `$facet` and `$dateToString` pipelines over the six application collections — no hardcoded statistics. Admin gets total sales, commission, seller earnings, orders, total users, new-user series, category revenue and pending moderation counts; seller gets gross sales, commission, net earnings, orders, visible reviews and product-status counts; buyer gets orders placed, total spent, owned products and reviews written.
 - Table endpoints accept `q`, `from`, `to` (`YYYY-MM-DD`), `range`, `rating` (1–5), `page` and `limit` (≤50), plus status filters (`status`), and `role` on `/users`. When `from` is absent, `range` filters the table to the same window as the overview. Pagination and totals come from one `$facet` pipeline.
 - Browser routes: `/dashboard` redirects by role to `/me/dashboard` (buyer), `/seller/dashboard` (seller) or `/admin/dashboard` (admin). URL query parameters keep tab, range and filters intact on refresh.
+
+## AI recommendations (implemented)
+
+`GET /api/ai/recommendations` (public, no client AI key) returns `{ items, source }` where `source` is `"gemini"` or `"fallback"`.
+
+| Param       | Type            | Notes                                                                    |
+| ----------- | --------------- | ------------------------------------------------------------------------ |
+| `q`         | string (1–120)  | Optional buyer interest / search intent                                  |
+| `productId` | 24-hex ObjectId | Optional product being viewed; used as context and excluded from results |
+| `limit`     | integer 1–8     | Default 4                                                                |
+
+Express loads up to 24 **approved, active products from active sellers** plus category names and passes only that public catalog (ids, titles, descriptions, prices, tags, ratings, sales) to Gemini via `GEMINI_API_KEY` (header-based, server-only, redacted from logs; optional `GEMINI_MODEL` defaults to `gemini-2.5-flash`). Gemini must return `{ "items": [{ "productId", "reason" }] }` with ids drawn exclusively from that catalog. Every returned id is checked for ObjectId validity, deduplicated, excluded if it is the context product, and re-validated against the live approved-product MongoDB filter before any `ProductSummary` is returned. On provider failure, missing key, timeout, unparseable output or zero valid ids, the API falls back to real best-selling approved products with `source: "fallback"`.
+
+The browser uses one reusable `RecommendationsSection` (`apps/web/src/components/ai/recommendations-section.tsx`) on the homepage and product detail pages, showing loading, empty, error-with-retry states and honestly labeling AI vs bestseller results.

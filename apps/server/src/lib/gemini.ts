@@ -26,7 +26,10 @@ const responseSchema = z.object({
 });
 
 function extractJson(text: string): unknown {
-  const cleaned = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  const cleaned = text
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/, "");
   return JSON.parse(cleaned);
 }
 
@@ -39,28 +42,28 @@ export function createGeminiGateway(apiKey: string, model = "gemini-2.5-flash"):
     async suggest(prompt: string): Promise<GeminiSuggestion[]> {
       let response: Response;
       try {
-        response = await fetch(
-          `${GEMINI_API}/${encodeURIComponent(model)}:generateContent`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-goog-api-key": apiKey,
-            },
-            body: JSON.stringify({
-              contents: [{ role: "user", parts: [{ text: prompt }] }],
-              generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
-            }),
-            signal: AbortSignal.timeout(8_000),
+        response = await fetch(`${GEMINI_API}/${encodeURIComponent(model)}:generateContent`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey,
           },
-        );
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
+          }),
+          signal: AbortSignal.timeout(8_000),
+        });
       } catch {
         logger.warn({ model }, "Gemini recommendation request failed");
         throw new Error("Gemini provider unavailable");
       }
 
       if (!response.ok) {
-        logger.warn({ model, status: response.status }, "Gemini rejected the recommendation request");
+        logger.warn(
+          { model, status: response.status },
+          "Gemini rejected the recommendation request",
+        );
         throw new Error("Gemini rejected the request");
       }
 
@@ -98,9 +101,4 @@ export function getGeminiGateway(): GeminiGateway | undefined {
   if (testGateway) return testGateway;
   const key = loadEnv().GEMINI_API_KEY;
   return key ? createGeminiGateway(key, loadEnv().GEMINI_MODEL) : undefined;
-}
-
-/** Ensures the key is present before making a live Gemini call. */
-export function requireGeminiKey(): string {
-  return requireEnv("GEMINI_API_KEY");
 }

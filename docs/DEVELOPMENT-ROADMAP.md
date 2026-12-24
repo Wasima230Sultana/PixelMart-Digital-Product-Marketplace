@@ -33,4 +33,4 @@ Auth + users (Phase 2)
 
 ## Current position
 
-Phases 0–5 are complete (foundation, data layer, auth/RBAC, categories, seller applications, products, uploads, storefront, moderation, buyer cart and Stripe Checkout with verified fulfillment). The dashboard half of Phase 7 (buyer, seller and admin dashboards with MongoDB aggregations, charts, filters and role/ownership-scoped tables, plus integration tests) is implemented. Review creation/moderation, Gemini AI recommendations, hardening and deployment await approval.
+Phases 0–5 are complete (foundation, data layer, auth/RBAC, categories, seller applications, products, uploads, storefront, moderation, buyer cart and Stripe Checkout with verified fulfillment). Phase 7 is implemented: buyer, seller and admin dashboards with MongoDB aggregations, charts, filters and role/ownership-scoped tables, plus Gemini AI recommendations validated against approved MongoDB products with a bestseller fallback and integration tests. Review creation/moderation, hardening and deployment await approval.

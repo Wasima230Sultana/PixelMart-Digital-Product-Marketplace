@@ -117,6 +117,12 @@ async function loadSellers(products: ProductDocument[]): Promise<Map<string, Use
   return sellerMap(await usersRepository.findByIds(products.map((product) => product.sellerId)));
 }
 
+/** Reusable DTO mapper for any approved-product list (catalog, highlights, AI). */
+export async function toPublicSummaries(products: ProductDocument[]): Promise<ProductSummary[]> {
+  const sellers = await loadSellers(products);
+  return products.map((product) => toSummary(product, sellers));
+}
+
 export async function listProducts(query: ProductQuery): Promise<ProductListResponse> {
   const filter = await publicFilter();
 

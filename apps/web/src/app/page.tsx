@@ -1,4 +1,5 @@
 import { BadgeCheck, LockKeyhole, Sparkles } from "lucide-react";
+import { RecommendationsSection } from "@/components/ai/recommendations-section";
 import { CtaSection } from "@/components/home/cta-section";
 import { CategoriesSection } from "@/components/home/categories-section";
 import { FeaturedCreators } from "@/components/home/featured-creators";
@@ -65,6 +66,8 @@ export default function HomePage(): React.JSX.Element {
         href="/products?sort=bestseller"
         linkLabel="See bestsellers"
       />
+
+      <RecommendationsSection />
 
       <FeaturedCreators />
       <ReviewsSection />

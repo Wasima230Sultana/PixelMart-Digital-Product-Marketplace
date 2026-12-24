@@ -7,6 +7,7 @@ import { getAuth } from "./auth/auth.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
 import { requestId } from "./middleware/request-id.js";
 import { adminRouter } from "./routes/admin.js";
+import { aiRouter } from "./routes/ai.js";
 import { dashboardRouter } from "./routes/dashboard.js";
 import { healthRouter } from "./routes/health.js";
 import { localStorageRouter } from "./routes/local-storage.js";
@@ -42,6 +43,7 @@ export function createApp(): Express {
   app.use("/api/seller-applications", sellerApplicationsRouter);
   app.use("/api/seller", sellerRouter);
   app.use("/api/admin", adminRouter);
+  app.use("/api/ai", aiRouter);
   app.use("/api", publicRouter);
 
   app.use("/api", notFoundHandler);

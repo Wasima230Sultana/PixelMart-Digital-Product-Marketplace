@@ -90,7 +90,14 @@ Role-scoped dashboards (Phase 7, aggregation half):
 - Reusable dashboard UI (`apps/web/src/components/dashboard/`) powers `/me/dashboard` (buyer), `/seller/dashboard` (seller), `/admin/dashboard` (admin) and `/dashboard` (role redirect) with KPI cards, charts, tabbed tables, URL-synced filters, pagination and loading/empty/error states.
 - `apps/server/src/routes/dashboard.test.ts` verifies the exact aggregated amounts and the full role/ownership matrix.
 
-Later phases (review creation/moderation, Gemini AI recommendations, hardening, deployment) are **not yet implemented** and require approval before starting.
+AI product recommendations (Phase 7, AI half):
+
+- `GET /api/ai/recommendations?q=...&productId=...&limit=4` is public and calls Gemini **only from Express** (`GEMINI_API_KEY` header, redacted from logs, optional `GEMINI_MODEL`). No key or AI SDK is shipped to the browser.
+- Gemini receives only public data for up to 24 approved, active products from active sellers; returned IDs are deduplicated, validated as ObjectIds, and re-checked against the live approved-product MongoDB filter before real `ProductSummary` objects are returned. Invalid or hallucinated IDs are discarded.
+- On provider errors, missing key, timeouts or zero valid IDs, it falls back to real best-selling approved products with `source: "fallback"`. A reusable `RecommendationsSection` renders loading, empty, error/retry and honest AI-vs-bestseller labels on the homepage and product detail page.
+- `apps/server/src/routes/ai.test.ts` covers valid ID mapping, forged/draft/suspended/duplicate ID rejection, fallback paths, prompt data boundaries, validation and key safety.
+
+Later phases (review creation/moderation, hardening, deployment) are **not yet implemented** and require approval before starting.
 
 ### Where authentication lives
 
@@ -108,6 +115,8 @@ Later phases (review creation/moderation, Gemini AI recommendations, hardening, 
 | Orders & payments  | `apps/server/src/services/order.service.ts`, `apps/server/src/lib/stripe.ts`, `apps/server/src/routes/orders.ts`                               |
 | Dashboards         | `apps/server/src/repositories/dashboard.repository.ts`, `apps/server/src/services/dashboard.service.ts`, `apps/server/src/routes/dashboard.ts` |
 | Dashboard UI       | `apps/web/src/components/dashboard/`, `apps/web/src/lib/dashboard-api.ts`, `apps/web/src/lib/dashboard-filters.ts`                             |
+| AI recommendations | `apps/server/src/lib/gemini.ts`, `apps/server/src/services/recommendation.service.ts`, `apps/server/src/routes/ai.ts`                          |
+| AI UI              | `apps/web/src/components/ai/recommendations-section.tsx`, `apps/web/src/lib/ai-api.ts`                                                         |
 
 ## Rules reminder
 

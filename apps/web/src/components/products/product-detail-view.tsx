@@ -12,6 +12,7 @@ import {
   ShoppingBag,
 } from "lucide-react";
 import type { ProductDetail } from "@pixelmart/shared";
+import { RecommendationsSection } from "@/components/ai/recommendations-section";
 import { formatUsd } from "@/lib/catalog";
 import { AddToCartButtonFull } from "@/components/cart/add-to-cart-button";
 import { Alert } from "@/components/ui/alert";
@@ -274,6 +275,14 @@ export function ProductDetailView({ slug }: { slug: string }) {
           </div>
         )}
       </section>
+
+      <RecommendationsSection
+        productId={data.id}
+        limit={4}
+        title="You might also like"
+        description="Similar approved products chosen from the live catalog."
+        className="mt-14 border-t border-white/10 pt-10"
+      />
     </main>
   );
 }
