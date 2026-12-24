@@ -61,7 +61,10 @@ function sellerMap(users: UserDocument[]): Map<string, UserDocument> {
   );
 }
 
-function toSummary(product: ProductDocument, sellers: Map<string, UserDocument>): ProductSummary {
+export function toSummary(
+  product: ProductDocument,
+  sellers: Map<string, UserDocument>,
+): ProductSummary {
   const sellerId = toIdString(product.sellerId);
   return {
     id: toIdString(product._id ?? product.sellerId),
@@ -101,7 +104,7 @@ function toReview(
 }
 
 /** Only approved, active products from active sellers are ever public. */
-async function publicFilter(): Promise<Filter<ProductDocument>> {
+export async function publicFilter(): Promise<Filter<ProductDocument>> {
   const sellers = await usersRepository.findActiveSellers();
   return {
     status: "approved",
