@@ -6,7 +6,7 @@ import type { ProductSummary } from "./catalog.js";
 export const recommendationQuerySchema = z
   .object({
     /** Optional buyer interest, e.g. "minimal icon packs". */
-    q: z.string().trim().min(1).max(120).optional(),
+    q: z.string().trim().min(1).max(200).optional(),
     /** Optional product being viewed; recommendations are similar and exclude it. */
     productId: z
       .string()

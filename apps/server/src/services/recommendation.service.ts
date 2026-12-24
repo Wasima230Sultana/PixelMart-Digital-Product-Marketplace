@@ -54,7 +54,11 @@ function buildPrompt(
     "Use ONLY product ids present in the catalog below. Never invent ids, prices or ratings.",
     "Keep each reason under 120 characters and grounded in the catalog data.",
   ];
-  if (query.q) lines.push(`Buyer interest: ${JSON.stringify(query.q)}`);
+  if (query.q) {
+    lines.push(
+      `Buyer search request (plain language): ${JSON.stringify(query.q)}. Match the request using titles, descriptions, categories, tags, price and ratings in the catalog.`,
+    );
+  }
   if (contextTitle) {
     lines.push(
       `Buyer is viewing ${JSON.stringify(contextTitle)}; suggest similar complementary items.`,
