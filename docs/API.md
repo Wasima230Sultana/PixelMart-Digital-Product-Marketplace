@@ -57,7 +57,7 @@ Implemented endpoints (all protected endpoints re-read the live user from MongoD
 | POST   | `/admin/products/:id/reject`      | Admin                     | `pending_review` → `rejected` (reason required)                |
 | GET    | `/health`                         | Public                    | Liveness                                                       |
 
-Planned for later phases (not implemented yet): `/seller/orders`, `/reviews` mutations, `/ai/recommendations`, `/dashboard/*`.
+Planned for later phases (not implemented yet): `/seller/orders`, `/reviews` mutations, `/ai/recommendations`.
 
 ## Query contract: `GET /products`
 
@@ -121,3 +121,19 @@ On the success return, `POST /orders/verify` with `{ sessionId }` asks Express t
 **Provider selection:** `STORAGE_PROVIDER=local|r2` (blank defaults to `local` in development and `r2` everywhere else). `local` is **development only** and is rejected at startup elsewhere; files are written to `LOCAL_STORAGE_DIR` (default `apps/server/.storage`), never inside `apps/web/public`. The local provider issues HMAC-signed, short-lived URLs to `/api/storage/upload` and `/api/storage/download` instead of public paths. Signed tokens are redacted from request logs.
 
 **Download:** `GET /products/:id/download` requires authentication and a **paid order containing the product**; the current role does not matter (a promoted seller keeps access). It returns a short-lived URL from the active provider. The local endpoint rechecks entitlement at read time, streams with `Content-Disposition: attachment` and `Cache-Control: private, no-store`, and has no static/public route. No permanent or public file URL is ever returned.
+
+## Dashboards (implemented)
+
+All `/api/dashboard/*` endpoints require JWKS/session authentication, re-read the live user's `role` and `status`, and scope every MongoDB aggregation pipeline by the authenticated application user id. Client-supplied roles, user ids or statuses are rejected by strict Zod schemas. Commission is `10%` of each paid order item price, computed per item in the aggregation (`$round`), so overview totals and table rows always match to the cent.
+
+| Method | Endpoint              | Access               | Purpose                                                                      |
+| ------ | --------------------- | -------------------- | ---------------------------------------------------------------------------- |
+| GET    | `/dashboard/overview` | buyer, seller, admin | Role-specific KPI stats, chart series, top products and recent rows          |
+| GET    | `/dashboard/orders`   | buyer, seller, admin | Own orders (buyer), orders containing own items (seller), all orders (admin) |
+| GET    | `/dashboard/products` | seller, admin        | Own products (seller), all products (admin)                                  |
+| GET    | `/dashboard/reviews`  | buyer, seller, admin | Own reviews (buyer), reviews on own products (seller), all reviews (admin)   |
+| GET    | `/dashboard/users`    | admin                | All accounts with role/status filters                                        |
+
+- `/dashboard/overview?range=30d|90d|12m` (default `30d`) uses `$match`, `$unwind`, `$group`, `$lookup`, `$facet` and `$dateToString` pipelines over the six application collections — no hardcoded statistics. Admin gets total sales, commission, seller earnings, orders, total users, new-user series, category revenue and pending moderation counts; seller gets gross sales, commission, net earnings, orders, visible reviews and product-status counts; buyer gets orders placed, total spent, owned products and reviews written.
+- Table endpoints accept `q`, `from`, `to` (`YYYY-MM-DD`), `range`, `rating` (1–5), `page` and `limit` (≤50), plus status filters (`status`), and `role` on `/users`. When `from` is absent, `range` filters the table to the same window as the overview. Pagination and totals come from one `$facet` pipeline.
+- Browser routes: `/dashboard` redirects by role to `/me/dashboard` (buyer), `/seller/dashboard` (seller) or `/admin/dashboard` (admin). URL query parameters keep tab, range and filters intact on refresh.

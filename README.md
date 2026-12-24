@@ -83,22 +83,31 @@ Phase 5 adds buyer cart and Stripe payments (no webhook):
 - `POST /api/orders/verify` retrieves the Checkout Session from Stripe on the success return, checks `paid`/amount/currency and order ownership, and performs an atomic `pending_payment → paid` transition. Unique indexes and the partial unique `purchaseKey` index prevent duplicate fulfillment; replayed calls are no-ops. Downloads unlock only after verification.
 - Reusable `/checkout/success`, `/checkout/failed`, `/checkout/cancel` pages and `/orders` purchase history with re-download; `apps/server/src/routes/orders.test.ts` covers the full payment matrix.
 
-Later phases (review creation, dashboards & AI, hardening, deployment) are **not yet implemented** and require approval before starting.
+Role-scoped dashboards (Phase 7, aggregation half):
+
+- `GET /api/dashboard/overview`, `/orders`, `/products`, `/reviews` and `/users` compute every statistic from MongoDB pipelines (`$match`, `$unwind`, `$lookup`, `$group`, `$facet`) over the six application collections — no dummy numbers. Gross sales, 10% per-item commission, net earnings, purchase counts, owned products and visible-review distributions all come from real paid orders and reviews.
+- Every endpoint verifies the JWT/JWKS or session, re-reads the live user role/status and scopes pipelines by the authenticated application user id; role/status/user id cannot be supplied by the client.
+- Reusable dashboard UI (`apps/web/src/components/dashboard/`) powers `/me/dashboard` (buyer), `/seller/dashboard` (seller), `/admin/dashboard` (admin) and `/dashboard` (role redirect) with KPI cards, charts, tabbed tables, URL-synced filters, pagination and loading/empty/error states.
+- `apps/server/src/routes/dashboard.test.ts` verifies the exact aggregated amounts and the full role/ownership matrix.
+
+Later phases (review creation/moderation, Gemini AI recommendations, hardening, deployment) are **not yet implemented** and require approval before starting.
 
 ### Where authentication lives
 
-| Concern            | File                                                                                                                                |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Better Auth setup  | `apps/server/src/auth/auth.ts`                                                                                                      |
-| JWT/JWKS + RBAC    | `apps/server/src/auth/verify.ts`                                                                                                    |
-| Protected profile  | `apps/server/src/routes/me.ts`                                                                                                      |
-| Ownership guards   | `apps/server/src/lib/ownership.ts`                                                                                                  |
-| Browser auth       | `apps/web/src/lib/auth-client.ts`, `apps/web/src/lib/api.ts`                                                                        |
-| Auth screens       | `apps/web/src/components/auth/`                                                                                                     |
-| Public catalog API | `apps/server/src/services/catalog.service.ts`, `apps/server/src/routes/public.ts`                                                   |
-| Storefront         | `apps/web/src/components/home/`, `apps/web/src/components/products/`, `apps/web/src/hooks/use-public-data.ts`                       |
-| Cart / checkout    | `apps/web/src/lib/cart.tsx`, `apps/web/src/lib/orders-api.ts`, `apps/web/src/components/cart/`, `apps/web/src/components/checkout/` |
-| Orders & payments  | `apps/server/src/services/order.service.ts`, `apps/server/src/lib/stripe.ts`, `apps/server/src/routes/orders.ts`                    |
+| Concern            | File                                                                                                                                           |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Better Auth setup  | `apps/server/src/auth/auth.ts`                                                                                                                 |
+| JWT/JWKS + RBAC    | `apps/server/src/auth/verify.ts`                                                                                                               |
+| Protected profile  | `apps/server/src/routes/me.ts`                                                                                                                 |
+| Ownership guards   | `apps/server/src/lib/ownership.ts`                                                                                                             |
+| Browser auth       | `apps/web/src/lib/auth-client.ts`, `apps/web/src/lib/api.ts`                                                                                   |
+| Auth screens       | `apps/web/src/components/auth/`                                                                                                                |
+| Public catalog API | `apps/server/src/services/catalog.service.ts`, `apps/server/src/routes/public.ts`                                                              |
+| Storefront         | `apps/web/src/components/home/`, `apps/web/src/components/products/`, `apps/web/src/hooks/use-public-data.ts`                                  |
+| Cart / checkout    | `apps/web/src/lib/cart.tsx`, `apps/web/src/lib/orders-api.ts`, `apps/web/src/components/cart/`, `apps/web/src/components/checkout/`            |
+| Orders & payments  | `apps/server/src/services/order.service.ts`, `apps/server/src/lib/stripe.ts`, `apps/server/src/routes/orders.ts`                               |
+| Dashboards         | `apps/server/src/repositories/dashboard.repository.ts`, `apps/server/src/services/dashboard.service.ts`, `apps/server/src/routes/dashboard.ts` |
+| Dashboard UI       | `apps/web/src/components/dashboard/`, `apps/web/src/lib/dashboard-api.ts`, `apps/web/src/lib/dashboard-filters.ts`                             |
 
 ## Rules reminder
 

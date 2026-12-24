@@ -8,6 +8,13 @@ const LABELS: Record<string, { label: string; variant: BadgeProps["variant"] }> 
   pending: { label: "Pending", variant: "warning" },
   active: { label: "Active", variant: "success" },
   inactive: { label: "Inactive", variant: "neutral" },
+  suspended: { label: "Suspended", variant: "danger" },
+  pending_payment: { label: "Awaiting payment", variant: "warning" },
+  paid: { label: "Paid", variant: "success" },
+  failed: { label: "Failed", variant: "danger" },
+  refunded: { label: "Refunded", variant: "neutral" },
+  visible: { label: "Visible", variant: "success" },
+  hidden: { label: "Hidden", variant: "danger" },
 };
 
 /** One visual language for product, application and category states. */

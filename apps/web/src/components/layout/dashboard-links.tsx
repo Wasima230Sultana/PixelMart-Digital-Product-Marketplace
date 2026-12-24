@@ -8,28 +8,30 @@ export function DashboardLinks() {
   const { role } = useRole();
   if (!role) return null;
 
-  if (role === "seller") {
-    return (
-      <Link href="/seller/products" className="hidden hover:text-white md:inline">
-        Studio
-      </Link>
-    );
-  }
-  if (role === "admin") {
-    return (
-      <Link href="/admin/products" className="hidden hover:text-white md:inline">
-        Admin
-      </Link>
-    );
-  }
   return (
     <>
-      <Link href="/orders" className="hidden hover:text-white md:inline">
-        Purchases
+      <Link href="/dashboard" className="hidden hover:text-white md:inline">
+        Dashboard
       </Link>
-      <Link href="/apply" className="hidden hover:text-white md:inline">
-        Sell
-      </Link>
+      {role === "seller" && (
+        <Link href="/seller/products" className="hidden hover:text-white md:inline">
+          Studio
+        </Link>
+      )}
+      {role === "admin" ? (
+        <Link href="/admin/products" className="hidden hover:text-white md:inline">
+          Admin
+        </Link>
+      ) : role === "buyer" ? (
+        <>
+          <Link href="/orders" className="hidden hover:text-white md:inline">
+            Purchases
+          </Link>
+          <Link href="/apply" className="hidden hover:text-white md:inline">
+            Sell
+          </Link>
+        </>
+      ) : null}
     </>
   );
 }

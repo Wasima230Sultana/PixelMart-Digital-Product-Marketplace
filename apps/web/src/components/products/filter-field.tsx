@@ -42,18 +42,21 @@ export function FilterInput({
   value,
   onChange,
   placeholder,
+  type,
   className,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  type?: React.HTMLInputTypeAttribute;
   className?: string;
 }) {
   return (
     <div className={cn("space-y-1", className)}>
       <Label className="text-xs text-slate-500">{label}</Label>
       <Input
+        type={type}
         aria-label={label}
         value={value}
         onChange={(event) => onChange(event.target.value)}
