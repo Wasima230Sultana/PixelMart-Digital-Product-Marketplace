@@ -4,7 +4,12 @@
  * suggested product against MongoDB before returning it to the browser.
  */
 
-import { ERROR_CODES, type ChatRequest, type ChatResponse, type RecommendationItem } from "@pixelmart/shared";
+import {
+  ERROR_CODES,
+  type ChatRequest,
+  type ChatResponse,
+  type RecommendationItem,
+} from "@pixelmart/shared";
 import type { ProductDocument } from "../db/documents.js";
 import { AppError } from "../lib/errors.js";
 import { getGeminiGateway, type GeminiGateway } from "../lib/gemini.js";
@@ -59,7 +64,9 @@ async function loadCatalogContext(): Promise<CatalogContext> {
   return {
     filter,
     products,
-    categoryNames: new Map(categories.map((category) => [toIdString(category._id), category.name])),
+    categoryNames: new Map(
+      categories.map((category) => [toIdString(category._id ?? ""), category.name]),
+    ),
     productCount,
     sellerCount: activeSellers.length,
     categories: categories.map((category) => category.name),
@@ -68,7 +75,7 @@ async function loadCatalogContext(): Promise<CatalogContext> {
 
 function catalogForPrompt(ctx: CatalogContext): Record<string, unknown>[] {
   return ctx.products.map((product) => ({
-    id: toIdString(product._id),
+    id: toIdString(product._id ?? ""),
     title: product.title,
     slug: product.slug,
     shortDescription: product.shortDescription,
@@ -80,7 +87,11 @@ function catalogForPrompt(ctx: CatalogContext): Record<string, unknown>[] {
   }));
 }
 
-function buildPrompt(message: string, history: ChatRequest["history"], ctx: CatalogContext): string {
+function buildPrompt(
+  message: string,
+  history: ChatRequest["history"],
+  ctx: CatalogContext,
+): string {
   const transcript = (history ?? [])
     .map((item) => `${item.role === "user" ? "Visitor" : "Assistant"}: ${item.content}`)
     .join("\n")
@@ -148,7 +159,7 @@ async function suggestionsFor(
   const matching = new Map<string, ProductDocument>();
 
   for (const id of mentionedIds) {
-    const product = ctx.products.find((item) => toIdString(item._id) === id);
+    const product = ctx.products.find((item) => toIdString(item._id ?? "") === id);
     if (product) matching.set(id, product);
   }
 
@@ -162,14 +173,14 @@ async function suggestionsFor(
       const haystack =
         `${product.title} ${product.shortDescription} ${product.tags.join(" ")} ${ctx.categoryNames.get(toIdString(product.categoryId)) ?? ""}`.toLowerCase();
       const score = tokens.filter((token) => haystack.includes(token)).length;
-      if (score > 0) matching.set(toIdString(product._id), product);
+      if (score > 0) matching.set(toIdString(product._id ?? ""), product);
     }
   }
 
   const chosen = [...matching.values()]
     .sort((a, b) => {
-      const aiRank = mentionedIds.indexOf(toIdString(b._id));
-      const biRank = mentionedIds.indexOf(toIdString(a._id));
+      const aiRank = mentionedIds.indexOf(toIdString(b._id ?? ""));
+      const biRank = mentionedIds.indexOf(toIdString(a._id ?? ""));
       const rank = (aiRank === -1 ? 999 : aiRank) - (biRank === -1 ? 999 : biRank);
       if (rank !== 0) return rank;
       return b.salesCount - a.salesCount;
@@ -238,17 +249,20 @@ export async function answerQuestion(
     }
   }
 
+  const byId = new Map(ctx.products.map((p) => [toIdString(p._id ?? ""), p]));
   const mentionPattern = /\[PRODUCT:([a-f\d]{24})\]/gi;
   const mentioned: string[] = [];
   const answer = raw
     ? raw
         .replace(mentionPattern, (_match, id: string) => {
           const clean = id.toLowerCase();
-          if (ctx.products.some((p) => toIdString(p._id) === clean) && !mentioned.includes(clean)) {
-            mentioned.push(clean);
-          }
-          return "";
+          const product = byId.get(clean);
+          if (!product) return "";
+          if (!mentioned.includes(clean)) mentioned.push(clean);
+          return product.title;
         })
+        .replace(/[ \t]{2,}/g, " ")
+        .replace(/\s+([,.;:])/g, "$1")
         .replace(/\n{3,}/g, "\n\n")
         .trim()
     : "";

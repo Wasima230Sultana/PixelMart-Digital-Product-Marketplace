@@ -1,12 +1,13 @@
 import { createApp } from "./app.js";
 import { getAuth } from "./auth/auth.js";
-import { loadEnv } from "./config/env.js";
+import { assertProductionConfig, loadEnv } from "./config/env.js";
 import { createIndexes } from "./db/collections.js";
 import { logger } from "./lib/logger.js";
 import { closeMongo, connectMongo } from "./lib/mongo.js";
 
 async function main(): Promise<void> {
   const env = loadEnv();
+  if (env.NODE_ENV === "production") assertProductionConfig(env);
   await connectMongo();
   await createIndexes();
   getAuth(); // validates Better Auth configuration at startup

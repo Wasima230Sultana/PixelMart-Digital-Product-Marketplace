@@ -10,14 +10,15 @@ import { ordersRepository } from "../repositories/orders.repository.js";
 import { usersRepository } from "../repositories/users.repository.js";
 
 /**
- * Development-only counterpart to a private R2 bucket. Every URL carries a
- * short-lived signed token; there is no static/public route to these files.
+ * Private local-disk storage (default in all environments; no R2 required).
+ * Every URL carries a short-lived signed token; there is no static/public route
+ * to these files, and every download rechecks paid-order entitlement.
  */
 export const localStorageRouter = express.Router();
 
 localStorageRouter.use((_req: Request, _res: Response, next: NextFunction): void => {
   const env = loadEnv();
-  if (env.NODE_ENV !== "development" || env.STORAGE_PROVIDER === "r2") {
+  if (env.STORAGE_PROVIDER === "r2") {
     next(notFound("Storage endpoint not found"));
     return;
   }

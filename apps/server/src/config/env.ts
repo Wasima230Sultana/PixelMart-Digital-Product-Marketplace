@@ -14,7 +14,11 @@ export const envSchema = z.object({
   LOG_LEVEL: z.string().trim().min(1).default("info"),
   APP_URL: z.string().url().default("http://localhost:3000"),
   BETTER_AUTH_URL: z.string().url().optional(),
+  /** Public origin of the Express API (used for signed storage links behind a proxy). */
+  PUBLIC_API_URL: z.string().url().optional(),
   CORS_ORIGIN: z.string().trim().min(1).default("http://localhost:3000"),
+  /** Set "true" when web and API live on different top-level domains in production. */
+  COOKIE_CROSS_SITE: z.string().optional(),
 
   MONGODB_URI: z.string().trim().min(1).optional(),
   MONGODB_DB: z.string().trim().min(1).default("pixelmart"),
@@ -37,11 +41,11 @@ export const envSchema = z.object({
   SIGNED_URL_TTL_SECONDS: z.coerce.number().int().positive().default(300),
 
   /**
-   * Private file storage. `local` is development-only and writes outside the
-   * web app's public directory. Anything not explicitly set defaults to R2
-   * outside development so production can never silently use local disk.
+   * Private file storage. `local` writes to LOCAL_STORAGE_DIR outside the web
+   * app's public directory and works in every environment (including production
+   * with a persistent volume). `r2` is optional and only used if explicitly set.
    */
-  STORAGE_PROVIDER: z.enum(["local", "r2"]).optional(),
+  STORAGE_PROVIDER: z.enum(["local", "r2"]).default("local"),
   LOCAL_STORAGE_DIR: z.string().trim().min(1).optional(),
 
   CLOUDINARY_CLOUD_NAME: z.string().optional(),
@@ -60,6 +64,56 @@ export type Env = z.infer<typeof envSchema>;
 
 let cachedEnv: Env | undefined;
 
+/** Strict comma-separated origins; never allow a wildcard with credentials. */
+export function corsOrigins(env: Env = loadEnv()): string[] {
+  return env.CORS_ORIGIN.split(",").map((origin) => {
+    const clean = origin.trim().replace(/\/+$/, "");
+    if (clean.includes("*")) {
+      throw new Error("CORS_ORIGIN must be explicit http(s) origins, not a wildcard");
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(clean);
+    } catch {
+      throw new Error(`Invalid CORS_ORIGIN entry: ${clean}`);
+    }
+    if (!["http:", "https:"].includes(parsed.protocol)) {
+      throw new Error(`Invalid CORS_ORIGIN entry: ${clean}`);
+    }
+    return clean;
+  });
+}
+
+/** Called at server startup so production never starts with unsafe/missing config. */
+export function assertProductionConfig(env: Env = loadEnv()): void {
+  const required = [
+    "MONGODB_URI",
+    "BETTER_AUTH_SECRET",
+    "BETTER_AUTH_URL",
+    "STRIPE_SECRET_KEY",
+    "STRIPE_PUBLISHABLE_KEY",
+  ] as const;
+  const missing: string[] = [...required.filter((key) => !env[key])];
+  if (env.STORAGE_PROVIDER === "local" && !env.LOCAL_STORAGE_DIR) missing.push("LOCAL_STORAGE_DIR");
+  if (env.STORAGE_PROVIDER === "r2") {
+    for (const key of ["R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET_NAME"] as const) {
+      if (!env[key]) missing.push(key);
+    }
+  }
+  if (missing.length > 0) {
+    throw new Error(`Production is missing required environment variables: ${missing.join(", ")}`);
+  }
+  corsOrigins(env);
+  for (const url of [env.APP_URL, env.BETTER_AUTH_URL!, env.PUBLIC_API_URL ?? ""]) {
+    if (!url) continue;
+    const parsed = new URL(url);
+    const local = ["localhost", "127.0.0.1"].includes(parsed.hostname);
+    if (parsed.protocol !== "https:" && !local) {
+      throw new Error(`Production URLs must use HTTPS: ${url}`);
+    }
+  }
+}
+
 export function loadEnv(): Env {
   if (cachedEnv) return cachedEnv;
   const parsed = envSchema.safeParse(process.env);
@@ -71,6 +125,11 @@ export function loadEnv(): Env {
   }
   cachedEnv = parsed.data;
   return cachedEnv;
+}
+
+/** Public origin used for browser-reachable links emitted by the API. */
+export function publicApiUrl(env: Env = loadEnv()): string {
+  return (env.PUBLIC_API_URL ?? env.BETTER_AUTH_URL ?? env.APP_URL).replace(/\/+$/, "");
 }
 
 /** Fails fast when a required secret/config value is missing. */

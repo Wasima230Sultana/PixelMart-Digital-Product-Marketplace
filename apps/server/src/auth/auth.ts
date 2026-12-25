@@ -3,7 +3,7 @@ import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { jwt } from "better-auth/plugins";
 import { logger } from "../lib/logger.js";
 import { getDb } from "../lib/mongo.js";
-import { requireEnv, loadEnv } from "../config/env.js";
+import { corsOrigins, requireEnv, loadEnv } from "../config/env.js";
 import { usersRepository } from "../repositories/users.repository.js";
 
 function buildAuth() {
@@ -28,7 +28,17 @@ function buildAuth() {
     database: mongodbAdapter(getDb()),
     secret,
     baseURL,
-    trustedOrigins: [env.APP_URL, ...env.CORS_ORIGIN.split(",").map((origin) => origin.trim())],
+    trustedOrigins: [env.APP_URL, ...corsOrigins(env)],
+    ...(env.COOKIE_CROSS_SITE === "true"
+      ? {
+          advanced: {
+            defaultCookieAttributes: {
+              sameSite: "none" as const,
+              secure: true,
+            },
+          },
+        }
+      : {}),
     emailAndPassword: { enabled: true },
     socialProviders: google,
     plugins: [

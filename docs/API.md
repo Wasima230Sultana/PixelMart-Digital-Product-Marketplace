@@ -118,7 +118,7 @@ On the success return, `POST /orders/verify` with `{ sessionId }` asks Express t
 
 **Upload:** `POST /seller/uploads/sign` validates the file name/MIME type/size, creates a key under `sellers/<sellerId>/`, and returns `{ fileKey, uploadUrl, method: "PUT", expiresIn }`. The seller uploads directly to the configured provider and passes the returned `fileKey` into product create/update. The service rejects any key outside the seller's own prefix. Public images go to Cloudinary; their public URLs may be stored.
 
-**Provider selection:** `STORAGE_PROVIDER=local|r2` (blank defaults to `local` in development and `r2` everywhere else). `local` is **development only** and is rejected at startup elsewhere; files are written to `LOCAL_STORAGE_DIR` (default `apps/server/.storage`), never inside `apps/web/public`. The local provider issues HMAC-signed, short-lived URLs to `/api/storage/upload` and `/api/storage/download` instead of public paths. Signed tokens are redacted from request logs.
+**Provider selection:** `STORAGE_PROVIDER=local|r2`, default **`local` in every environment (no R2 account required)**. `local` writes digital files to `LOCAL_STORAGE_DIR` (must be set to a persistent volume in production), never inside `apps/web/public`, and issues HMAC-signed, short-lived URLs on `PUBLIC_API_URL` to `/api/storage/upload` and `/api/storage/download` instead of public paths. Every signed ticket is bound to seller ownership or paid-order entitlement, and tokens are redacted from request logs. `r2` is strictly opt-in (`STORAGE_PROVIDER=r2` plus R2 credentials).
 
 **Download:** `GET /products/:id/download` requires authentication and a **paid order containing the product**; the current role does not matter (a promoted seller keeps access). It returns a short-lived URL from the active provider. The local endpoint rechecks entitlement at read time, streams with `Content-Disposition: attachment` and `Cache-Control: private, no-store`, and has no static/public route. No permanent or public file URL is ever returned.
 
@@ -148,6 +148,23 @@ All `/api/dashboard/*` endpoints require JWKS/session authentication, re-read th
 | `productId` | 24-hex ObjectId | Optional product being viewed; used as context and excluded from results |
 | `limit`     | integer 1–8     | Default 4                                                                |
 
-Express loads up to 24 **approved, active products from active sellers** plus category names and passes only that public catalog (ids, titles, descriptions, prices, tags, ratings, sales) to Gemini via `GEMINI_API_KEY` (header-based, server-only, redacted from logs; optional `GEMINI_MODEL` defaults to `gemini-2.5-flash`). Gemini must return `{ "items": [{ "productId", "reason" }] }` with ids drawn exclusively from that catalog. Every returned id is checked for ObjectId validity, deduplicated, excluded if it is the context product, and re-validated against the live approved-product MongoDB filter before any `ProductSummary` is returned. On provider failure, missing key, timeout, unparseable output or zero valid ids, the API falls back to real best-selling approved products with `source: "fallback"`.
+Express loads up to 24 **approved, active products from active sellers** plus category names and passes only that public catalog (ids, titles, descriptions, prices, tags, ratings, sales) to Gemini via `GEMINI_API_KEY` (header-based, server-only, redacted from logs; optional `GEMINI_MODEL` defaults to `gemini-3.5-flash-lite`). Gemini must return `{ "items": [{ "productId", "reason" }] }` with ids drawn exclusively from that catalog. Every returned id is checked for ObjectId validity, deduplicated, excluded if it is the context product, and re-validated against the live approved-product MongoDB filter before any `ProductSummary` is returned. On provider failure, missing key, timeout, unparseable output or zero valid ids, the API falls back to real best-selling approved products with `source: "fallback"`.
 
 The browser uses one reusable `RecommendationsSection` (`apps/web/src/components/ai/recommendations-section.tsx`) on the homepage and product detail pages, showing loading, empty, error-with-retry states and honestly labeling AI vs bestseller results.
+
+## AI assistant (implemented)
+
+`POST /api/ai/chat` (public, no sign-in, no client AI key) answers **any** question — including "What is PixelMart about?", how buying/selling/moderation/downloads/payments work, catalog discovery, and general knowledge.
+
+| Field       | Type                                     | Notes                                                        |
+| ----------- | ---------------------------------------- | ------------------------------------------------------------ |
+| `message`   | string (1–2000)                          | The visitor's question                                       |
+| `history`   | `{ role: "user" \| "assistant", content }`[] (≤10) | Optional prior turns; `system` roles are rejected   |
+
+Response: `{ data: { answer, source: "gemini" | "fallback", suggestions: RecommendationItem[] } }`.
+
+- Gemini receives a fixed app-facts briefing plus a live public snapshot (counts, active categories, up to 24 approved products — never file keys, emails, or secrets). Conversation history is treated as untrusted text.
+- Product references use `[PRODUCT:<id>]` markers; every id is verified against the approved catalog, replaced with the real product title, and attached as a verified `suggestions` card. Forged or hallucinated ids are discarded.
+- Strict Zod validation, output sanitization/length cap, and a 30-requests-per-minute in-memory sliding window per client IP (`429 RATE_LIMITED`) protect the key without adding a database collection.
+- When Gemini is unavailable or no key is configured, a deterministic grounded guide answers PixelMart/seller/buyer/dashboard/catalog questions from live MongoDB data with `source: "fallback"`.
+- UI: `AssistantChat` on the homepage (`HomeAiSearch`) plus a floating **Ask AI** widget (`AssistantWidget`) mounted in the root layout, available on every route.

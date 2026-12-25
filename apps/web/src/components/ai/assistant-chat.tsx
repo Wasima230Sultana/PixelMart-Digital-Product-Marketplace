@@ -62,7 +62,9 @@ export function AssistantChat({
         },
       ]);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The assistant is unavailable. Try again.");
+      setError(
+        caught instanceof Error ? caught.message : "The assistant is unavailable. Try again.",
+      );
     } finally {
       setLoading(false);
     }
@@ -81,7 +83,9 @@ export function AssistantChat({
   }, [messages, loading]);
 
   return (
-    <div className={`flex flex-col ${compact ? "h-[520px]" : "h-[460px]"} rounded-2xl border border-white/10 bg-ink-900/90`}>
+    <div
+      className={`flex flex-col ${compact ? "h-[520px]" : "h-[460px]"} rounded-2xl border border-white/10 bg-ink-900/90`}
+    >
       <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
         <div className="flex items-center gap-2">
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-500/20 text-brand-400">
@@ -97,7 +101,8 @@ export function AssistantChat({
             <Button
               type="button"
               variant="ghost"
-              size="icon"
+              size="sm"
+              className="h-8 w-8 px-0"
               aria-label="Clear conversation"
               onClick={() => {
                 setMessages([]);
@@ -108,7 +113,14 @@ export function AssistantChat({
             </Button>
           )}
           {onClose && (
-            <Button type="button" variant="ghost" size="icon" aria-label="Close assistant" onClick={onClose}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 w-8 px-0"
+              aria-label="Close assistant"
+              onClick={onClose}
+            >
               <X className="h-4 w-4" />
             </Button>
           )}
@@ -205,7 +217,13 @@ export function AssistantChat({
           placeholder="Ask anything…"
           className="h-10 flex-1 bg-ink-950/70"
         />
-        <Button type="submit" size="icon" disabled={loading || !draft.trim()} aria-label="Send message">
+        <Button
+          type="submit"
+          size="sm"
+          className="h-10 w-10 px-0"
+          disabled={loading || !draft.trim()}
+          aria-label="Send message"
+        >
           <Send className="h-4 w-4" />
         </Button>
       </form>

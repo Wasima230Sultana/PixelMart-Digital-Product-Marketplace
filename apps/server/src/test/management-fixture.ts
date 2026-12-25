@@ -28,6 +28,7 @@ export interface FixtureOptions {
   nodeEnv?: "test" | "development" | "production";
   storageProvider?: "local" | "r2";
   localDir?: string;
+  publicApiUrl?: string;
 }
 
 export interface ManagementFixture {
@@ -80,6 +81,8 @@ export async function createManagementFixture(
   else delete process.env.STORAGE_PROVIDER;
   if (options.localDir) process.env.LOCAL_STORAGE_DIR = options.localDir;
   else delete process.env.LOCAL_STORAGE_DIR;
+  if (options.publicApiUrl) process.env.PUBLIC_API_URL = options.publicApiUrl;
+  else delete process.env.PUBLIC_API_URL;
 
   const mongo = await import("../lib/mongo.js");
   await mongo.connectMongo();

@@ -1,6 +1,4 @@
-import { ERROR_CODES } from "@pixelmart/shared";
-import { loadEnv, requireEnv } from "../config/env.js";
-import { AppError } from "./errors.js";
+import { loadEnv, publicApiUrl, requireEnv } from "../config/env.js";
 import { getR2Signer, type StorageContext, type StorageSigner } from "./r2.js";
 import { createStorageToken } from "./storage-token.js";
 
@@ -19,7 +17,7 @@ const expOf = (expiresIn: number): number => Math.floor(Date.now() / 1000) + exp
  */
 function localSigner(): StorageSigner {
   const env = loadEnv();
-  const baseUrl = requireEnv("BETTER_AUTH_URL", env).replace(/\/+$/, "");
+  const baseUrl = publicApiUrl(env);
   const secret = requireEnv("BETTER_AUTH_SECRET", env);
 
   return {
@@ -54,19 +52,13 @@ function localSigner(): StorageSigner {
 
 let cached: SelectedStorage | undefined;
 
-/** `local` is development-only; production always uses R2. */
+/**
+ * Private local disk is the default in every environment; R2 is opt-in via
+ * `STORAGE_PROVIDER=r2`. Both keep digital files off any public path.
+ */
 export function getStorage(): SelectedStorage {
   const env = loadEnv();
-  const name: StorageProviderName =
-    env.STORAGE_PROVIDER ?? (env.NODE_ENV === "development" ? "local" : "r2");
-
-  if (name === "local" && env.NODE_ENV !== "development") {
-    throw new AppError(
-      500,
-      ERROR_CODES.CONFIG_MISSING,
-      "Local file storage is only available in development",
-    );
-  }
+  const name: StorageProviderName = env.STORAGE_PROVIDER;
 
   if (!cached || cached.name !== name) {
     cached = { name, signer: name === "local" ? localSigner() : getR2Signer() };

@@ -90,7 +90,7 @@ const PRODUCTS: SeedProduct[] = [
     tags: ["ui kit", "accessibility", "design system"],
   },
   {
-    slug: "ship-cli toolbox",
+    slug: "ship-cli-toolbox",
     title: "Ship CLI Toolbox",
     shortDescription: "A tiny toolkit for repeatable deploys and clean repos.",
     description:

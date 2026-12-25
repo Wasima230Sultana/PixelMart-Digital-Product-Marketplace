@@ -20,6 +20,7 @@ export function RecommendationsSection({
   title = "Picked for you",
   description = "Suggestions built from real approved products in the catalog.",
   className = "mx-auto max-w-6xl px-4 py-12",
+  gridClassName = "grid gap-4 sm:grid-cols-2 lg:grid-cols-4",
 }: {
   q?: string;
   productId?: string;
@@ -27,6 +28,7 @@ export function RecommendationsSection({
   title?: string;
   description?: string;
   className?: string;
+  gridClassName?: string;
 }) {
   const [reloadKey, setReloadKey] = useState(0);
   const key = `${q ?? ""}:${productId ?? ""}:${limit}:${reloadKey}`;
@@ -63,7 +65,7 @@ export function RecommendationsSection({
       ) : (
         <>
           {error && <p className="mb-3 text-xs text-amber-300">{error}</p>}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className={gridClassName}>
             {data.items.map((item) => (
               <div key={item.productId} className="flex flex-col gap-2">
                 <ProductCard product={item.product} />

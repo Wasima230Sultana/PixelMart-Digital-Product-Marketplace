@@ -6,9 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 const EXAMPLES = [
+  "What is PixelMart about?",
+  "How do I become a seller?",
   "minimal icon packs for apps",
   "dashboard UI kits under $20",
-  "templates for creative portfolios",
 ];
 
 /** Plain-language AI discovery input — usable by anyone, no sign-in required. */
@@ -40,7 +41,8 @@ export function AiSearchBox({
         Describe what you&apos;re looking for
       </h2>
       <p className="mt-1 text-sm text-slate-400">
-        Search the catalog in plain language. Gemini picks real approved products — anyone can try it.
+        Ask anything about PixelMart or search the catalog in plain language. Gemini answers and
+        links real approved products — anyone can try it.
       </p>
 
       <form

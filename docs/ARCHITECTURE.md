@@ -8,24 +8,26 @@ apps/web (Next.js App Router)          apps/server (Express, TypeScript)
 ├─ components/ui (shadcn/ui)           ├─ src/controllers  request/response mapping
 ├─ components/features                 ├─ src/services     business rules + ownership
 ├─ lib/api-client                      ├─ src/repositories Mongo queries
-├─ lib/auth-client                     ├─ src/validators   Zod schemas (no role input)
+├─ lib/auth-client                     ├─ packages/shared  Zod schemas (no role input)
 └─ lib/utils                           ├─ src/auth         Better Auth + JWT/JWKS
-                                       ├─ src/payments     Stripe + webhook
-packages/shared                         ├─ src/storage      Cloudinary + R2 adapters
-├─ collection/domain types              ├─ src/ai           Gemini client
-├─ Zod input schemas                    ├─ src/config       validated env
-└─ role/permission/error constants      ├─ src/middleware   requestId, error handler
-                                       └─ scripts/seed-admin.ts
+                                       ├─ src/lib          Stripe REST, Gemini REST, local/R2 storage
+                                       ├─ src/config       validated env + startup assertions
+                                       ├─ src/middleware   requestId, error handler
+                                       └─ scripts/seed-admin.ts, seed-demo.ts
+packages/shared
+├─ domain types & DTOs
+├─ Zod input schemas
+└─ role/permission/error constants
 ```
 
-`packages/shared` is imported by both apps. Only the server holds secrets and talks to MongoDB, Stripe, R2, Cloudinary, and Gemini.
+`packages/shared` is imported by both apps. Only the server holds secrets and talks to MongoDB, Stripe, Gemini, and (optionally) Cloudinary/R2.
 
 ## Request flow (protected route)
 
 ```
-Client JWT → authMiddleware (JWKS verify + claims + DB user status/role)
-           → authorize(...roles)
-           → validate (Zod)
+Client JWT → verifyToken (JWKS verify + claims + live DB user status/role)
+           → verifyRole / verifyPermission
+           → validate (Zod strict allowlist)
            → controller → service (ownership + state machine)
            → repository (indexed Mongo query)
            → centralized error handler
@@ -40,13 +42,15 @@ Client JWT → authMiddleware (JWKS verify + claims + DB user status/role)
 
 ## Storage separation
 
-| Data                      | Store                             | Mongo value            |
-| ------------------------- | --------------------------------- | ---------------------- |
-| Auth credentials/sessions | Better Auth collections (MongoDB) | `authUserId` reference |
-| Profiles/roles            | `users`                           | authoritative document |
-| Public images             | Cloudinary                        | public URL             |
-| Digital product files     | **Private Cloudflare R2 bucket**  | object key only        |
-| Downloads                 | R2 pre-signed URL, 300s TTL       | nothing stored         |
+| Data                      | Store                                    | Mongo value            |
+| ------------------------- | ---------------------------------------- | ---------------------- |
+| Auth credentials/sessions | Better Auth collections (MongoDB)        | `authUserId` reference |
+| Profiles/roles            | `users`                                  | authoritative document |
+| Public images             | Cloudinary (optional)                    | public URL             |
+| Digital product files     | **Private local disk (default)** or opt-in private R2 | object key only |
+| Downloads                 | HMAC-signed API URL, 300s TTL            | nothing stored         |
+
+Private local files live in `LOCAL_STORAGE_DIR` (a persistent volume in production) outside `apps/web/public`, are served only by `/api/storage/download` after rechecking a paid order, and are never exposed as static files.
 
 ## State machines
 
@@ -57,10 +61,11 @@ Client JWT → authMiddleware (JWKS verify + claims + DB user status/role)
 ## Key integration choices
 
 - **Better Auth in Express** with MongoDB adapter and a `databaseHooks.user.create.after` hook that creates the app `users` doc with `role: buyer`.
-- **JWT/JWKS** enabled through Better Auth's JWT plugin; the Express verifier caches JWKS and supports key rotation.
-- **Stripe Checkout** with a webhook that verifies signatures against the raw body and uses DB uniqueness for idempotency.
-- **Gemini** called server-side; outputs are validated against real approved products before being returned, with a best-selling fallback.
+- **JWT/JWKS** enabled through Better Auth's JWT plugin; Express verifies RS256 tokens against JWKS and re-reads role/status from MongoDB.
+- **Stripe Checkout, no webhook:** success return calls `POST /api/orders/verify`; Express retrieves the Checkout Session with the secret key, checks paid/amount/currency/ownership and performs an atomic `pending_payment → paid` transition. Unique indexes prevent duplicate fulfillment.
+- **Gemini** called server-side for recommendations and the general AI assistant; catalog data only, validated product IDs, grounded fallback responses, no browser API key.
+- **Strict production config:** explicit HTTPS `APP_URL`/`BETTER_AUTH_URL`/`PUBLIC_API_URL`, no wildcard CORS with credentials, required secrets, and explicit `LOCAL_STORAGE_DIR` (or R2 credentials if opted in), asserted at startup.
 
 ## Deployment shape
 
-Two containers (web, server), managed MongoDB, private R2 bucket, Cloudinary, Stripe webhook endpoint. The server is stateless and horizontally scalable. See `DEPLOYMENT.md`.
+Two apps (Next.js web, Express API), managed MongoDB, Stripe (no webhook), Gemini, and a **persistent private volume for digital files** (no R2 required). Cloudinary is optional for public images. The API can run statelessly only when `STORAGE_PROVIDER=r2`; with the default `local` provider, all API instances share the same mounted private volume or a single instance is used. See `DEPLOYMENT.md`.

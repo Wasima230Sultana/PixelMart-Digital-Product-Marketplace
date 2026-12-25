@@ -99,7 +99,13 @@ export function createGeminiGateway(apiKey: string, model = DEFAULT_MODEL): Gemi
 
     async answer(prompt: string): Promise<string> {
       const text = await generate(prompt, { timeoutMs: 15_000 });
-      const clean = text.replace(/[\r\n\t]+/g, "\n").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
+      const clean = [...text]
+        .filter((char) => {
+          const code = char.codePointAt(0) ?? 0;
+          return code >= 32 || char === "\n" || char === "\r" || char === "\t";
+        })
+        .join("")
+        .replace(/[\r\n\t]+/g, "\n");
       return clean.slice(0, 4000).trim();
     },
   };

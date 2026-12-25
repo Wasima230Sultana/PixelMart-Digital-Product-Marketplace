@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { envSchema } from "./env.js";
+import { assertProductionConfig, corsOrigins, envSchema } from "./env.js";
 
 describe("environment schema", () => {
   it("applies safe development defaults", () => {
@@ -20,5 +20,48 @@ describe("environment schema", () => {
     expect(parsed.BETTER_AUTH_SECRET).toBeUndefined();
     expect(parsed.STRIPE_SECRET_KEY).toBeUndefined();
     expect(parsed.ADMIN_PASSWORD).toBeUndefined();
+  });
+
+  it("defaults AI model and private local storage without R2", () => {
+    const parsed = envSchema.parse({});
+    expect(parsed.GEMINI_MODEL).toBe("gemini-3.5-flash-lite");
+    expect(parsed.STORAGE_PROVIDER).toBe("local");
+  });
+
+  it("parses multiple explicit CORS origins and rejects wildcards", () => {
+    const parsed = envSchema.parse({
+      CORS_ORIGIN: "https://app.example.com, https://admin.example.com/",
+    });
+    expect(corsOrigins(parsed)).toEqual(["https://app.example.com", "https://admin.example.com"]);
+    expect(() => corsOrigins(envSchema.parse({ CORS_ORIGIN: "*" }))).toThrow(/wildcard/);
+    expect(() => corsOrigins(envSchema.parse({ CORS_ORIGIN: "not-a-url" }))).toThrow(
+      /Invalid CORS_ORIGIN/,
+    );
+  });
+
+  it("requires explicit production secrets, local storage dir and HTTPS URLs", () => {
+    const base = {
+      NODE_ENV: "production" as const,
+      APP_URL: "https://pixelmart.example",
+      BETTER_AUTH_URL: "https://api.pixelmart.example",
+      CORS_ORIGIN: "https://pixelmart.example",
+      MONGODB_URI: "mongodb://localhost:27017",
+      BETTER_AUTH_SECRET: "a".repeat(32),
+      STRIPE_SECRET_KEY: "sk_live_test",
+      STRIPE_PUBLISHABLE_KEY: "pk_live_test",
+      LOCAL_STORAGE_DIR: "/var/lib/pixelmart/storage",
+    };
+    expect(() => assertProductionConfig(envSchema.parse(base))).not.toThrow();
+    expect(() =>
+      assertProductionConfig(
+        envSchema.parse({ ...base, CORS_ORIGIN: "https://pixelmart.example, *" }),
+      ),
+    ).toThrow(/wildcard/);
+    expect(() =>
+      assertProductionConfig(envSchema.parse({ ...base, LOCAL_STORAGE_DIR: undefined })),
+    ).toThrow(/LOCAL_STORAGE_DIR/);
+    expect(() =>
+      assertProductionConfig(envSchema.parse({ ...base, APP_URL: "http://pixelmart.example" })),
+    ).toThrow(/HTTPS/);
   });
 });

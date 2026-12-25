@@ -40,12 +40,21 @@
 - Fulfillment is a compare-and-set transition (`pending_payment → paid`) guarded by unique sparse `paymentIntentId`/`checkoutSessionId` indexes and the partial unique `purchaseKey` index (multi-key for cart orders). Replayed verification is a no-op; duplicated purchases are blocked, never double-fulfilled.
 - Downloads remain gated by paid orders via `GET /products/:id/download`; unpaid, expired or failed orders never unlock files.
 
-## File security
+## File security (no R2 required)
 
-- Digital files: private R2 bucket; pre-signed PUT for upload and 300-second pre-signed GET for download.
+- Digital files: **private local disk by default** (`LOCAL_STORAGE_DIR`, outside `apps/web/public`) with HMAC-signed, 300-second `/api/storage/upload` and `/api/storage/download` URLs; Cloudflare R2 is strictly opt-in via `STORAGE_PROVIDER=r2`.
+- Signed URLs are built from `PUBLIC_API_URL`, bound to a seller-owned key prefix (upload) or buyer id + product id (download), and verified with HMAC before any bytes are read or written. Tokens are redacted from logs.
 - MongoDB stores only object keys; no public/permanent file URL is stored or returned.
-- Public images use Cloudinary; only their public URLs are stored.
+- The download endpoint rechecks `orders.hasPaidOrder(buyerId, productId)` at read time and streams with `Content-Disposition: attachment` and `Cache-Control: private, no-store`.
+- Public images use Cloudinary (optional); only their public URLs are stored.
 - Uploads validate MIME type and size; signed URL endpoints require an authenticated, authorized seller/buyer.
+
+## Production configuration & CORS
+
+- `assertProductionConfig()` runs at API startup: requires `MONGODB_URI`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, and `LOCAL_STORAGE_DIR` (or R2 credentials if `STORAGE_PROVIDER=r2`); requires HTTPS for non-local public URLs.
+- `CORS_ORIGIN` is a comma-separated list of explicit `http(s)` origins; wildcards are rejected when `credentials: true`. `trustedOrigins` in Better Auth is derived from the same list plus `APP_URL`.
+- `COOKIE_CROSS_SITE=true` sets `SameSite=None; Secure` cookies when web and API live on different top-level domains. `APP_URL` must match the JWT audience; `BETTER_AUTH_URL` must match the JWT issuer and be reachable for JWKS.
+- `NEXT_PUBLIC_API_URL` is public build-time config and must equal the browser-reachable API origin (`PUBLIC_API_URL`). No secret uses the `NEXT_PUBLIC_` prefix.
 
 ## Threat mitigations
 
@@ -54,12 +63,13 @@
 | NoSQL injection                   | Reject `$`-prefixed keys from client input; use typed query builders     |
 | Mass assignment                   | Zod schemas with explicit allowlists; no role/status inputs              |
 | JWT forgery / algorithm confusion | JWKS verification, RS256 allowlist, claim validation                     |
-| Webhook replay                    | Signature verification + idempotent state transitions + unique indexes   |
-| Duplicate purchase                | Ownership check at checkout and webhook + partial unique index           |
-| Unauthorized download             | Entitlement check against paid orders before signing                     |
+| Payment replay / duplicate fulfillment | Stripe session retrieval + idempotent CAS transition + unique indexes |
+| Duplicate purchase                | Ownership check at checkout + partial unique `purchaseKey` index         |
+| Unauthorized download             | Entitlement check against paid orders before signing and at read time    |
 | Credential leakage                | Env-only secrets, no `NEXT_PUBLIC_` secrets, no logging of secrets       |
-| Brute force                       | Rate limiting on auth, checkout, and AI endpoints                        |
-| XSS/CSRF                          | React escaping, strict CORS allowlist, CSRF strategy for any cookie mode |
+| Brute force / AI abuse            | Rate limiting on AI chat (30 req/min/IP); no new DB collection            |
+| Prompt injection in AI assistant  | Fixed server-side instructions, untrusted history, validated product ids  |
+| XSS/CSRF                          | React escaping, strict CORS allowlist, httpOnly cookies                   |
 
 ## Error handling strategy
 
