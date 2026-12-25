@@ -3,6 +3,7 @@ import { loadEnv } from "../config/env.js";
 import { logger } from "./logger.js";
 
 const GEMINI_API = "https://generativelanguage.googleapis.com/v1beta/models";
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 
 export interface GeminiSuggestion {
   productId: string;
@@ -12,6 +13,7 @@ export interface GeminiSuggestion {
 /** Test seam matching the Stripe gateway pattern. */
 export interface GeminiGateway {
   suggest(prompt: string): Promise<GeminiSuggestion[]>;
+  answer(prompt: string): Promise<string>;
 }
 
 const responseSchema = z.object({
@@ -37,46 +39,54 @@ function extractJson(text: string): unknown {
  * Server-only Gemini REST client. The API key is read from the environment at
  * call time, sent in a header, and never logged or returned to the browser.
  */
-export function createGeminiGateway(apiKey: string, model = "gemini-2.5-flash"): GeminiGateway {
+export function createGeminiGateway(apiKey: string, model = DEFAULT_MODEL): GeminiGateway {
+  async function generate(
+    prompt: string,
+    options: { json?: boolean; timeoutMs?: number } = {},
+  ): Promise<string> {
+    let response: Response;
+    try {
+      response = await fetch(`${GEMINI_API}/${encodeURIComponent(model)}:generateContent`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: options.json ? 0.2 : 0.4,
+            maxOutputTokens: options.json ? 1024 : 900,
+            ...(options.json ? { responseMimeType: "application/json" } : {}),
+          },
+        }),
+        signal: AbortSignal.timeout(options.timeoutMs ?? 12_000),
+      });
+    } catch {
+      logger.warn({ model }, "Gemini request failed");
+      throw new Error("Gemini provider unavailable");
+    }
+
+    if (!response.ok) {
+      logger.warn({ model, status: response.status }, "Gemini rejected the request");
+      throw new Error("Gemini rejected the request");
+    }
+
+    const body = (await response.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const text = body.candidates?.[0]?.content?.parts
+      ?.map((part) => part.text ?? "")
+      .join("")
+      .trim();
+
+    if (!text) throw new Error("Gemini returned no content");
+    return text;
+  }
+
   return {
     async suggest(prompt: string): Promise<GeminiSuggestion[]> {
-      let response: Response;
-      try {
-        response = await fetch(`${GEMINI_API}/${encodeURIComponent(model)}:generateContent`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": apiKey,
-          },
-          body: JSON.stringify({
-            contents: [{ role: "user", parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
-          }),
-          signal: AbortSignal.timeout(8_000),
-        });
-      } catch {
-        logger.warn({ model }, "Gemini recommendation request failed");
-        throw new Error("Gemini provider unavailable");
-      }
-
-      if (!response.ok) {
-        logger.warn(
-          { model, status: response.status },
-          "Gemini rejected the recommendation request",
-        );
-        throw new Error("Gemini rejected the request");
-      }
-
-      const body = (await response.json()) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-      };
-      const text = body.candidates?.[0]?.content?.parts
-        ?.map((part) => part.text ?? "")
-        .join("")
-        .trim();
-
-      if (!text) throw new Error("Gemini returned no content");
-
+      const text = await generate(prompt, { json: true, timeoutMs: 8_000 });
       try {
         const parsed = responseSchema.safeParse(extractJson(text));
         if (!parsed.success) throw new Error("Invalid recommendation shape");
@@ -85,6 +95,12 @@ export function createGeminiGateway(apiKey: string, model = "gemini-2.5-flash"):
         logger.warn({ model }, "Gemini returned unparseable recommendations");
         throw new Error("Gemini returned invalid JSON");
       }
+    },
+
+    async answer(prompt: string): Promise<string> {
+      const text = await generate(prompt, { timeoutMs: 15_000 });
+      const clean = text.replace(/[\r\n\t]+/g, "\n").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
+      return clean.slice(0, 4000).trim();
     },
   };
 }

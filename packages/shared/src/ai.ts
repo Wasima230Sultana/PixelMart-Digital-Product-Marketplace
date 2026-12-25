@@ -30,3 +30,28 @@ export interface RecommendationsResponse {
   /** `fallback` means Gemini was unavailable or returned no valid product ids. */
   source: "gemini" | "fallback";
 }
+
+/** Public conversational assistant — anyone can ask about PixelMart or anything else. */
+export const chatMessageSchema = z
+  .object({
+    role: z.enum(["user", "assistant"]),
+    content: z.string().trim().min(1).max(2000),
+  })
+  .strict();
+
+export const chatRequestSchema = z
+  .object({
+    message: z.string().trim().min(1).max(2000),
+    history: z.array(chatMessageSchema).max(10).optional(),
+  })
+  .strict();
+
+export type ChatRequest = z.infer<typeof chatRequestSchema>;
+
+export interface ChatResponse {
+  answer: string;
+  /** `fallback` means Gemini was unavailable and a grounded catalog reply was used. */
+  source: "gemini" | "fallback";
+  /** Approved products mentioned or matched by the question (verified in MongoDB). */
+  suggestions: RecommendationItem[];
+}

@@ -49,7 +49,7 @@ export const envSchema = z.object({
   CLOUDINARY_API_SECRET: z.string().optional(),
 
   GEMINI_API_KEY: z.string().optional(),
-  GEMINI_MODEL: z.string().trim().min(1).default("gemini-2.5-flash"),
+  GEMINI_MODEL: z.string().trim().min(1).default("gemini-3.5-flash-lite"),
 
   ADMIN_NAME: z.string().optional(),
   ADMIN_EMAIL: z.string().optional(),
