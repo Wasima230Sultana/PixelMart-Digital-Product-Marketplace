@@ -35,7 +35,30 @@ npm run seed:admin           # 6. create the first admin ONCE, manually
 - **AI:** Gemini called only from Express using `GEMINI_API_KEY`; optional (grounded catalog fallback when unset).
 - **Images:** Cloudinary is optional for public product/category images.
 
-> If you want to scale the API to **multiple instances**, all instances must share the same private volume (e.g. NFS) or you must explicitly opt into R2 (`STORAGE_PROVIDER=r2` plus R2 credentials). Do not use separate local disks per instance.
+> With local storage, **all API instances must share the same private volume** (e.g. NFS). Do not use separate local disks per instance. Run **one** API instance against the named volume in `docker-compose.yml` unless you configure shared storage.
+
+## Deploy the API with Docker Compose (local storage, no R2)
+
+`apps/server/Dockerfile` and `docker-compose.yml` at the repository root package the Express API with a **named persistent volume** mounted at `/data/pixelmart-storage` (outside the web app). The container runs as the non-root `node` user and exposes port `4000` with a `/health` check.
+
+```bash
+# 1. Copy the example env and fill in real production values (see table below)
+cp .env.example .env
+
+# 2. Build and start the API container
+docker compose up -d --build
+
+# 3. Create the first admin once (uses ADMIN_* from .env)
+docker compose exec api npm run seed:admin
+
+# 4. Verify
+curl http://localhost:4000/health
+docker compose logs -f api
+```
+
+`docker-compose.yml` maps `.env` into the container, forces `STORAGE_PROVIDER=local` and `LOCAL_STORAGE_DIR=/data/pixelmart-storage`, and validates required secrets on startup via `assertProductionConfig()`. It sets `COOKIE_CROSS_SITE=true` by default because the Vercel frontend and API are on different domains. Put a TLS reverse proxy (Caddy/Nginx/Cloudflare Tunnel) in front of port 4000 and forward `Host`, `Origin`, `X-Forwarded-For`, `X-Forwarded-Proto`, and cookies.
+
+For the frontend, create a Vercel project with **Root Directory `apps/web`**, install command `npm install --prefix ../..`, build command `npm run build`, and `NEXT_PUBLIC_API_URL=https://api.your-domain.com` set **before** building. Do **not** create a Vercel serverless backend project with local storage — Vercel functions have no persistent writable disk.
 
 ## Production environment variables
 
@@ -52,13 +75,13 @@ Server (secrets; set in the host's secret store, never in the frontend):
 | `COOKIE_CROSS_SITE`                                            | `true` when web and API are on different top-level domains (`SameSite=None; Secure`)                |
 | `MONGODB_URI`, `MONGODB_DB`                                    | MongoDB connection and database name                                                                |
 | `BETTER_AUTH_SECRET`                                           | Random ≥32-byte secret shared with Better Auth                                                      |
-| `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`                  | Stripe live keys (no `STRIPE_WEBHOOK_SECRET`)                                                       |
+| `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`      | Stripe live keys (no `STRIPE_WEBHOOK_SECRET`)                                                       |
 | `STRIPE_SUCCESS_URL`, `STRIPE_CANCEL_URL`, `STRIPE_FAILED_URL` | Public return URLs on the web origin                                                                |
 | `STORAGE_PROVIDER=local`, `LOCAL_STORAGE_DIR`                  | Persistent private volume path (required in production)                                             |
 | `SIGNED_URL_TTL_SECONDS`                                       | Signed download TTL (default `300`)                                                                 |
 | `GEMINI_API_KEY`, `GEMINI_MODEL`                               | Optional AI key; default model `gemini-3.5-flash-lite`                                              |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                     | Optional Google sign-in                                                                             |
-| `CLOUDINARY_*`                                                 | Optional public image hosting                                                                       |
+| `CLOUDINARY_*`                                                 | Declared but not used by current implementation — do not set                                        |
 | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`                  | Used **only** by manual `npm run seed:admin`                                                        |
 
 Client (public only; `NEXT_PUBLIC_API_URL` is inlined at **build time** and must match `PUBLIC_API_URL`; `NEXT_PUBLIC_GOOGLE_ENABLED` toggles the Google button):

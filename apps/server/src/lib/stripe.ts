@@ -127,7 +127,7 @@ export function getStripeGateway(): StripeGateway {
 }
 
 export function getStripePublishableKey(): string {
-  return requireEnv("STRIPE_PUBLISHABLE_KEY");
+  return requireEnv("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY");
 }
 
 export function paymentReturnUrls(): { successUrl: string; cancelUrl: string; failedUrl: string } {

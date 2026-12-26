@@ -48,7 +48,7 @@ describe("environment schema", () => {
       MONGODB_URI: "mongodb://localhost:27017",
       BETTER_AUTH_SECRET: "a".repeat(32),
       STRIPE_SECRET_KEY: "sk_live_test",
-      STRIPE_PUBLISHABLE_KEY: "pk_live_test",
+      NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_live_test",
       LOCAL_STORAGE_DIR: "/var/lib/pixelmart/storage",
     };
     expect(() => assertProductionConfig(envSchema.parse(base))).not.toThrow();

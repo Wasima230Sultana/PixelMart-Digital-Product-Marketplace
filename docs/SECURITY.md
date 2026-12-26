@@ -35,7 +35,7 @@
 ## Payment security (Stripe, no webhook)
 
 - All prices/currency computed server-side from MongoDB; client-supplied prices ignored (`checkoutSchema` accepts `productIds` only).
-- `STRIPE_SECRET_KEY` stays on the server; only the public `STRIPE_PUBLISHABLE_KEY` is returned to the browser for Stripe.js redirect.
+- `STRIPE_SECRET_KEY` stays on the server; only the public `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` is returned to the browser for Stripe.js redirect.
 - `POST /orders/verify` retrieves the Checkout Session directly from Stripe with the secret key, requires an authenticated buyer who owns the order bound to that `checkoutSessionId`, and verifies `status=complete`, `payment_status=paid`, `amount_total` and `currency` before fulfillment.
 - Fulfillment is a compare-and-set transition (`pending_payment → paid`) guarded by unique sparse `paymentIntentId`/`checkoutSessionId` indexes and the partial unique `purchaseKey` index (multi-key for cart orders). Replayed verification is a no-op; duplicated purchases are blocked, never double-fulfilled.
 - Downloads remain gated by paid orders via `GET /products/:id/download`; unpaid, expired or failed orders never unlock files.
@@ -51,7 +51,7 @@
 
 ## Production configuration & CORS
 
-- `assertProductionConfig()` runs at API startup: requires `MONGODB_URI`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, and `LOCAL_STORAGE_DIR` (or R2 credentials if `STORAGE_PROVIDER=r2`); requires HTTPS for non-local public URLs.
+- `assertProductionConfig()` runs at API startup: requires `MONGODB_URI`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, and `LOCAL_STORAGE_DIR` (or R2 credentials if `STORAGE_PROVIDER=r2`); requires HTTPS for non-local public URLs.
 - `CORS_ORIGIN` is a comma-separated list of explicit `http(s)` origins; wildcards are rejected when `credentials: true`. `trustedOrigins` in Better Auth is derived from the same list plus `APP_URL`.
 - `COOKIE_CROSS_SITE=true` sets `SameSite=None; Secure` cookies when web and API live on different top-level domains. `APP_URL` must match the JWT audience; `BETTER_AUTH_URL` must match the JWT issuer and be reachable for JWKS.
 - `NEXT_PUBLIC_API_URL` is public build-time config and must equal the browser-reachable API origin (`PUBLIC_API_URL`). No secret uses the `NEXT_PUBLIC_` prefix.

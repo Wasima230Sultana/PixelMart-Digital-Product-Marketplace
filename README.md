@@ -79,6 +79,16 @@ Captured from the live production-mode stack (see [docs/DEPLOYMENT.md](docs/DEPL
 | Cart                                    | ![Cart](docs/screenshots/cart.png)                      |
 | Role-gated admin dashboard              | ![Dashboard gate](docs/screenshots/dashboard-gated.png) |
 
+## Docker deployment (local storage, no R2)
+
+```bash
+cp .env.example .env      # fill in real production values
+docker compose up -d --build
+docker compose exec api npm run seed:admin   # once on a fresh database
+```
+
+`apps/server/Dockerfile` runs the Express API as a non-root user with a named persistent volume at `/data/pixelmart-storage`; the frontend can be deployed separately to Vercel (`Root Directory: apps/web`). See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 ## Verification status
 
 - `npm run verify` and `npm run build` pass; 91 automated tests pass.

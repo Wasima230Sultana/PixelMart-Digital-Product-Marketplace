@@ -27,7 +27,7 @@ export const envSchema = z.object({
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
 
-  STRIPE_PUBLISHABLE_KEY: z.string().optional(),
+  NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: z.string().optional(),
   STRIPE_SECRET_KEY: z.string().optional(),
   STRIPE_SUCCESS_URL: z.string().optional(),
   STRIPE_CANCEL_URL: z.string().optional(),
@@ -91,7 +91,7 @@ export function assertProductionConfig(env: Env = loadEnv()): void {
     "BETTER_AUTH_SECRET",
     "BETTER_AUTH_URL",
     "STRIPE_SECRET_KEY",
-    "STRIPE_PUBLISHABLE_KEY",
+    "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY",
   ] as const;
   const missing: string[] = [...required.filter((key) => !env[key])];
   if (env.STORAGE_PROVIDER === "local" && !env.LOCAL_STORAGE_DIR) missing.push("LOCAL_STORAGE_DIR");

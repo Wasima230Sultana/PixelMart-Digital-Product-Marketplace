@@ -1,0 +1,12 @@
+.git
+.gitignore
+.env
+.env.*
+node_modules
+**/node_modules
+apps/web/.next
+apps/web/.turbo
+apps/server/.storage
+.storage
+docs/screenshots
+*.log
