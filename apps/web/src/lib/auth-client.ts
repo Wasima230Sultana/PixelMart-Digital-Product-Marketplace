@@ -12,6 +12,23 @@ export const authClient = createAuthClient({
 
 export const { signIn, signUp, useSession, getSession } = authClient;
 
+export interface ProfileUpdate {
+  displayName: string;
+  avatarUrl?: string;
+}
+
+export const PROFILE_UPDATED_EVENT = "pixelmart:profile-updated";
+
+export function notifyProfileUpdated(profile: ProfileUpdate): void {
+  if (typeof window === "undefined") return;
+
+  window.dispatchEvent(
+    new CustomEvent<ProfileUpdate>(PROFILE_UPDATED_EVENT, {
+      detail: profile,
+    }),
+  );
+}
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
 let cachedToken: string | undefined;

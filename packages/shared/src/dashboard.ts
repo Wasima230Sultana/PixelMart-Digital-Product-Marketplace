@@ -145,6 +145,7 @@ export interface DashboardProductRow {
   title: string;
   slug: string;
   status: ProductStatus;
+  rejectionReason?: string;
   price: number;
   salesCount: number;
   revenue: number;

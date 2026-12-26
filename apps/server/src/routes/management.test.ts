@@ -401,10 +401,27 @@ describe("categories, applications, seller products, uploads and moderation", ()
         rejectionReason: "Description is still too vague",
       }),
     ).not.toBeNull();
+    const sellerProducts = await request(app)
+      .get("/api/dashboard/products?status=rejected")
+      .set(auth(sellerAToken))
+      .expect(200);
+    expect(
+      sellerProducts.body.data.items.find((product: { id: string }) => product.id === id)
+        ?.rejectionReason,
+    ).toBe("Description is still too vague");
     await request(app).get(`/api/products/${slug}`).expect(404);
 
     await request(app).delete(`/api/seller/products/${id}`).set(auth(sellerAToken)).expect(200);
     await request(app).get(`/api/products/${slug}`).expect(404);
+
+    const restored = await request(app)
+      .post(`/api/seller/products/${id}/submit`)
+      .set(auth(sellerAToken))
+      .expect(200);
+    expect(restored.body.data).toMatchObject({
+      status: "pending_review",
+      isActive: true,
+    });
   });
 
   it("keeps order item name and price snapshots after a product changes", async () => {

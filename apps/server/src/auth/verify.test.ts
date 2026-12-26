@@ -328,15 +328,21 @@ describe("authentication and RBAC security", () => {
     const updated = await request(app)
       .patch("/api/me")
       .set("Cookie", sessionCookie)
-      .send({ displayName: "Updated Buyer Name" })
+      .send({
+        displayName: "Updated Buyer Name",
+        avatarUrl: "https://example.com/avatar.png",
+      })
       .expect(200);
     expect(updated.body.data.displayName).toBe("Updated Buyer Name");
+    expect(updated.body.data.avatarUrl).toBe("https://example.com/avatar.png");
     expect(updated.body.data.role).toBe("buyer");
 
     const appUser = await db.collection("users").findOne({ email });
     expect(appUser?.displayName).toBe("Updated Buyer Name");
+    expect(appUser?.avatarUrl).toBe("https://example.com/avatar.png");
     const authUser = await db.collection("user").findOne({ email });
     expect(authUser?.name).toBe("Updated Buyer Name");
+    expect(authUser?.image).toBe("https://example.com/avatar.png");
   });
 
   it("invalidates a session on sign-out and rejects an expired session", async () => {

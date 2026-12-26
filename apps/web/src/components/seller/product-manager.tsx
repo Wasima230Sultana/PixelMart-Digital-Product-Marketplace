@@ -132,14 +132,15 @@ export function ProductManager() {
                   <Button asChild variant="outline" size="sm">
                     <Link href={`/seller/products/${product.id}/edit`}>Edit</Link>
                   </Button>
-                  {(product.status === "draft" || product.status === "rejected") &&
-                    product.isActive && (
+                  {(!product.isActive ||
+                    product.status === "draft" ||
+                    product.status === "rejected") && (
                       <Button
                         size="sm"
                         disabled={busyId === product.id}
                         onClick={() => void act(product.id, "submit")}
                       >
-                        Submit
+                        {product.isActive ? "Submit" : "Restore & submit"}
                       </Button>
                     )}
                   {product.isActive && (

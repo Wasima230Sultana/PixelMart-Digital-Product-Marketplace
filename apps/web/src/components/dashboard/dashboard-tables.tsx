@@ -148,6 +148,11 @@ function columnsFor(
             <div>
               <p className="font-medium text-white">{row.title}</p>
               <p className="text-xs text-slate-500">{row.slug}</p>
+              {role === "seller" && row.rejectionReason && (
+                <p className="mt-1 max-w-64 whitespace-normal text-xs text-red-300">
+                  Rejection reason: {row.rejectionReason}
+                </p>
+              )}
             </div>
           ) : (
             "—"

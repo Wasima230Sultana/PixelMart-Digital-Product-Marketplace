@@ -214,6 +214,7 @@ const productTable = (
         title: 1,
         slug: 1,
         status: 1,
+        rejectionReason: 1,
         price: 1,
         salesCount: 1,
         revenue: { $ifNull: ["$sales.revenue", 0] },
