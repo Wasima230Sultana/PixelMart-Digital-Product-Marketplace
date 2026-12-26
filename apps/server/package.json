@@ -8,7 +8,7 @@
     "start": "tsx src/dev.ts",
     "build": "npm run build --workspace=@pixelmart/shared",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run",
+    "test": "vitest run --pool=threads --maxWorkers=1",
     "seed:admin": "tsx scripts/seed-admin.ts",
     "seed:demo": "tsx scripts/seed-demo.ts"
   },
