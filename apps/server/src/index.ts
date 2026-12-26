@@ -1,3 +1,5 @@
+
+import express from "express";
 import { createApp } from "./express-app.js";
 import { getAuth } from "./auth/auth.js";
 import { assertProductionConfig, loadEnv } from "./config/env.js";
@@ -7,22 +9,33 @@ import { closeMongo, connectMongo } from "./lib/mongo.js";
 
 async function main(): Promise<void> {
   const env = loadEnv();
-  if (env.NODE_ENV === "production") assertProductionConfig(env);
+
+  if (env.NODE_ENV === "production") {
+    assertProductionConfig(env);
+  }
+
   await connectMongo();
   await createIndexes();
-  getAuth(); // validates Better Auth configuration at startup
+  getAuth();
 
-  const app = createApp();
+  // Vercel detects Express directly from this entry point.
+  const app = express();
+
+  // Mount the configured application after database initialization.
+  app.use(createApp());
+
   const server = app.listen(env.PORT, () => {
     logger.info({ port: env.PORT }, "PixelMart API listening");
   });
 
   const shutdown = (signal: string): void => {
     logger.info({ signal }, "shutting down");
+
     server.close(() => {
       void closeMongo().finally(() => process.exit(0));
     });
   };
+
   process.on("SIGINT", () => shutdown("SIGINT"));
   process.on("SIGTERM", () => shutdown("SIGTERM"));
 }
