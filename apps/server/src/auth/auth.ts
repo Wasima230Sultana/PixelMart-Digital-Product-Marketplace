@@ -29,16 +29,20 @@ function buildAuth() {
     secret,
     baseURL,
     trustedOrigins: [env.APP_URL, ...corsOrigins(env)],
-    ...(env.COOKIE_CROSS_SITE === "true"
-      ? {
-          advanced: {
+    advanced: {
+      // Resolve real client IPs behind a reverse proxy for auth rate limiting.
+      ipAddress: {
+        ipAddressHeaders: ["x-forwarded-for", "x-real-ip"],
+      },
+      ...(env.COOKIE_CROSS_SITE === "true"
+        ? {
             defaultCookieAttributes: {
               sameSite: "none" as const,
               secure: true,
             },
-          },
-        }
-      : {}),
+          }
+        : {}),
+    },
     emailAndPassword: { enabled: true },
     socialProviders: google,
     plugins: [

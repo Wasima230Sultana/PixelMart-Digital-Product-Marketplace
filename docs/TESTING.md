@@ -11,9 +11,9 @@
 
 1. **Unit tests** — services and pure helpers: ownership checks, price computation, state transitions, `purchaseKey` construction, JWT claim validation helpers, env validation, error formatting. No external services.
 2. **Integration tests** — repositories against a real in-memory MongoDB: unique constraints, partial unique `purchaseKey`, text search, pagination, index behavior.
-3. **API tests** — each endpoint's happy path plus 400/401/403/404/409 responses; auth middleware with signed test tokens; webhook signature verification and replay safety.
-4. **Security tests** — tampered/expired JWT, wrong `kid`, cross-user ownership access, client price tampering, webhook replay, unauthorized download, public sign-up cannot create admin.
-5. **E2E** (Phase 9): signup → apply → admin approve → create product → admin approve → checkout (Stripe test mode / mocked webhook) → download → review → dashboard reflects real numbers.
+3. **API tests** — each endpoint's happy path plus 400/401/403/404/409 responses; auth middleware with signed test tokens; Stripe success-return session verification and replay safety; admin payment confirmation idempotency.
+4. **Security tests** — tampered/expired JWT, wrong `kid`, cross-user ownership access, client price tampering, payment verification replay, unauthorized download, public sign-up cannot create admin, AI prompt-injection and forged product-id rejection.
+5. **E2E**: signup → apply → admin approve → private local upload → create product → admin approve → checkout (Stripe test mode) → payment verification / admin confirmation → download → review → dashboard reflects real numbers.
 6. **Frontend** — React Testing Library for critical components; accessibility checks.
 
 ## Current coverage (Phases 0–2)

@@ -45,7 +45,7 @@ function bearerToken(req: Request): string | undefined {
 }
 
 /** Convert Express headers to the Headers object Better Auth expects. */
-function toHeaders(req: Request): Headers {
+export function toHeaders(req: Request): Headers {
   const headers = new Headers();
   for (const [name, value] of Object.entries(req.headers)) {
     if (Array.isArray(value)) {

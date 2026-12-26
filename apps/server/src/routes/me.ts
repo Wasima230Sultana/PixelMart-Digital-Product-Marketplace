@@ -1,8 +1,9 @@
 import { Router } from "express";
 import { ERROR_CODES, updateMeSchema } from "@pixelmart/shared";
 import { verifyBuyer, verifyToken } from "../auth/verify.js";
+import { getDb } from "../lib/mongo.js";
 import { AppError } from "../lib/errors.js";
-import { toIdString } from "../lib/ids.js";
+import { toIdString, toObjectId } from "../lib/ids.js";
 import { ordersRepository } from "../repositories/orders.repository.js";
 import { usersRepository } from "../repositories/users.repository.js";
 
@@ -32,6 +33,13 @@ meRouter.patch("/", async (req, res) => {
     );
   }
 
+  // Keep the Better Auth user record in sync so the session menu also updates
+  // (works for both cookie and Bearer JWT requests).
+  if (parsed.data.displayName) {
+    await getDb()
+      .collection("user")
+      .updateOne({ _id: toObjectId(user.authUserId) }, { $set: { name: parsed.data.displayName } });
+  }
   await usersRepository.updateProfile(user.userId, parsed.data);
   const updated = await usersRepository.findByAuthUserId(user.authUserId);
   res.json({

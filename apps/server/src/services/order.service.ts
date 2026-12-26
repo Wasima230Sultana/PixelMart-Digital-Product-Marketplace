@@ -271,6 +271,48 @@ export async function verifyPayment(
   return { status: current.status, order: toOrderView(current) };
 }
 
+/**
+ * Admin-only manual confirmation for a pending order (e.g. payment settled
+ * out of band). Uses the same atomic pending→paid transition, honors the
+ * purchaseKey uniqueness guarantee and increments sales counters exactly once.
+ */
+export async function confirmPaymentByAdmin(
+  orderId: string,
+  adminUserId: string,
+): Promise<OrderView> {
+  const order = await ordersRepository.findById(orderId);
+  if (!order || !order._id) throw notFound("Order not found");
+  if (order.status === "paid") return toOrderView(order);
+  if (order.status !== "pending_payment") {
+    throw conflict("Only pending payment orders can be confirmed");
+  }
+
+  let fulfilled: boolean;
+  try {
+    fulfilled = await ordersRepository.transitionStatus(orderId, "pending_payment", "paid", {
+      paidAt: new Date(),
+      adminConfirmedBy: adminUserId,
+    });
+  } catch (error) {
+    if (isMongoDuplicateKey(error)) {
+      throw conflict("One or more products were purchased concurrently", ERROR_CODES.ALREADY_OWNED);
+    }
+    throw error;
+  }
+
+  if (!fulfilled) {
+    const current = await ordersRepository.findById(orderId);
+    if (current?.status === "paid") return toOrderView(current);
+    throw conflict("Order status changed while confirming payment");
+  }
+
+  await Promise.all(
+    order.items.map((item) => productsRepository.incrementSalesCount(toIdString(item.productId))),
+  );
+  const updated = await ordersRepository.findById(orderId);
+  return toOrderView(updated ?? { ...order, status: "paid" });
+}
+
 export async function listMyOrders(buyerId: string): Promise<OrderView[]> {
   await requireActiveUser(buyerId);
   return (await ordersRepository.findByBuyer(buyerId)).map(toOrderView);

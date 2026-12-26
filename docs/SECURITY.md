@@ -58,18 +58,18 @@
 
 ## Threat mitigations
 
-| Threat                            | Mitigation                                                               |
-| --------------------------------- | ------------------------------------------------------------------------ |
-| NoSQL injection                   | Reject `$`-prefixed keys from client input; use typed query builders     |
-| Mass assignment                   | Zod schemas with explicit allowlists; no role/status inputs              |
-| JWT forgery / algorithm confusion | JWKS verification, RS256 allowlist, claim validation                     |
-| Payment replay / duplicate fulfillment | Stripe session retrieval + idempotent CAS transition + unique indexes |
-| Duplicate purchase                | Ownership check at checkout + partial unique `purchaseKey` index         |
-| Unauthorized download             | Entitlement check against paid orders before signing and at read time    |
-| Credential leakage                | Env-only secrets, no `NEXT_PUBLIC_` secrets, no logging of secrets       |
-| Brute force / AI abuse            | Rate limiting on AI chat (30 req/min/IP); no new DB collection            |
-| Prompt injection in AI assistant  | Fixed server-side instructions, untrusted history, validated product ids  |
-| XSS/CSRF                          | React escaping, strict CORS allowlist, httpOnly cookies                   |
+| Threat                                 | Mitigation                                                               |
+| -------------------------------------- | ------------------------------------------------------------------------ |
+| NoSQL injection                        | Reject `$`-prefixed keys from client input; use typed query builders     |
+| Mass assignment                        | Zod schemas with explicit allowlists; no role/status inputs              |
+| JWT forgery / algorithm confusion      | JWKS verification, RS256 allowlist, claim validation                     |
+| Payment replay / duplicate fulfillment | Stripe session retrieval + idempotent CAS transition + unique indexes    |
+| Duplicate purchase                     | Ownership check at checkout + partial unique `purchaseKey` index         |
+| Unauthorized download                  | Entitlement check against paid orders before signing and at read time    |
+| Credential leakage                     | Env-only secrets, no `NEXT_PUBLIC_` secrets, no logging of secrets       |
+| Brute force / AI abuse                 | Rate limiting on AI chat (30 req/min/IP); no new DB collection           |
+| Prompt injection in AI assistant       | Fixed server-side instructions, untrusted history, validated product ids |
+| XSS/CSRF                               | React escaping, strict CORS allowlist, httpOnly cookies                  |
 
 ## Error handling strategy
 

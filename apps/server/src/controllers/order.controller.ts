@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { checkoutSchema, verifyPaymentSchema } from "@pixelmart/shared";
 import {
+  confirmPaymentByAdmin,
   getMyOrder,
   listMyOrders,
   startCheckout,
@@ -28,4 +29,10 @@ export async function list(req: Request, res: Response): Promise<void> {
 export async function get(req: Request, res: Response): Promise<void> {
   const user = currentUser(req);
   res.json({ data: await getMyOrder(user.userId, param(req, "id")) });
+}
+
+/** Admin-only manual payment confirmation — mounted behind verifyAdmin. */
+export async function confirmPayment(req: Request, res: Response): Promise<void> {
+  const user = currentUser(req);
+  res.json({ data: await confirmPaymentByAdmin(param(req, "id"), user.userId) });
 }

@@ -324,6 +324,21 @@ describe("authentication and RBAC security", () => {
     expect(owned.body.data.productIds).toEqual([]);
   });
 
+  it("updates displayName in both application and auth user records", async () => {
+    const updated = await request(app)
+      .patch("/api/me")
+      .set("Cookie", sessionCookie)
+      .send({ displayName: "Updated Buyer Name" })
+      .expect(200);
+    expect(updated.body.data.displayName).toBe("Updated Buyer Name");
+    expect(updated.body.data.role).toBe("buyer");
+
+    const appUser = await db.collection("users").findOne({ email });
+    expect(appUser?.displayName).toBe("Updated Buyer Name");
+    const authUser = await db.collection("user").findOne({ email });
+    expect(authUser?.name).toBe("Updated Buyer Name");
+  });
+
   it("invalidates a session on sign-out and rejects an expired session", async () => {
     await request(app).post("/api/auth/sign-out").set("Cookie", sessionCookie).expect(200);
 

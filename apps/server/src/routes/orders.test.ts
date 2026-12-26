@@ -398,4 +398,51 @@ describe("buyer checkout, verified payment fulfillment and order ownership", () 
     await request(app).get(`/api/orders/${orderId}`).set(auth(buyer2Token)).expect(404);
     await request(app).get(`/api/orders/${orderId}`).set(auth(buyerToken)).expect(200);
   });
+
+  it("lets only an admin confirm a pending payment once and unlocks downloads", async () => {
+    const before = await db.collection("products").findOne({ _id: new ObjectId(productB) });
+    const salesBefore = before?.salesCount ?? 0;
+    const start = await request(app)
+      .post("/api/orders/checkout")
+      .set(auth(buyer2Token))
+      .send({ productIds: [productB] })
+      .expect(200);
+    const orderId = start.body.data.orderId as string;
+    stripe.markFailed(start.body.data.sessionId);
+
+    await request(app)
+      .post(`/api/admin/orders/${orderId}/confirm-payment`)
+      .set(auth(buyerToken))
+      .expect(403);
+    await request(app)
+      .post(`/api/admin/orders/${orderId}/confirm-payment`)
+      .set(auth(sellerToken))
+      .expect(403);
+
+    const confirmed = await request(app)
+      .post(`/api/admin/orders/${orderId}/confirm-payment`)
+      .set(auth(adminToken))
+      .expect(200);
+    expect(confirmed.body.data.status).toBe("paid");
+
+    // Replay is idempotent: no duplicate sales counter or ownership changes.
+    const replay = await request(app)
+      .post(`/api/admin/orders/${orderId}/confirm-payment`)
+      .set(auth(adminToken))
+      .expect(200);
+    expect(replay.body.data.status).toBe("paid");
+    const product = await db.collection("products").findOne({ _id: new ObjectId(productB) });
+    expect(product?.salesCount).toBe(salesBefore + 1);
+
+    const ticket = await request(app)
+      .get(`/api/products/${productB}/download`)
+      .set(auth(buyer2Token))
+      .expect(200);
+    expect(ticket.body.data.url).toContain("/api/storage/download");
+    await request(app)
+      .post("/api/orders/checkout")
+      .set(auth(buyer2Token))
+      .send({ productIds: [productB] })
+      .expect(409);
+  });
 });

@@ -110,6 +110,8 @@ export interface OrderDocument {
   paymentProvider: "stripe";
   paymentIntentId?: string;
   checkoutSessionId?: string;
+  /** Set when an admin manually confirms a pending payment. */
+  adminConfirmedBy?: string;
   /** One key per item (`buyerId:productId`); array for multi-item carts. */
   purchaseKey: string | string[];
   paidAt?: Date;

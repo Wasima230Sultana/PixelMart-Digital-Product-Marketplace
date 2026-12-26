@@ -10,6 +10,7 @@ import type {
   Role,
 } from "@pixelmart/shared";
 import { useAsyncData } from "@/hooks/use-async-data";
+import { apiPost } from "@/lib/api";
 import { formatUsd } from "@/lib/catalog";
 import { dashboardApi } from "@/lib/dashboard-api";
 import {
@@ -18,6 +19,7 @@ import {
   type DashboardTab,
 } from "@/lib/dashboard-filters";
 import { StatusBadge } from "@/components/management/status-badge";
+import { Button } from "@/components/ui/button";
 import { DashboardFilterBar, type StatusOption } from "./dashboard-filter-bar";
 import { DataTable, type TableColumn } from "./data-table";
 
@@ -67,7 +69,12 @@ const isOrder = (row: AnyRow): row is DashboardOrderRow => "orderNumber" in row;
 const isProduct = (row: AnyRow): row is DashboardProductRow => "price" in row;
 const isReview = (row: AnyRow): row is DashboardReviewRow => "rating" in row;
 
-function columnsFor(tab: DashboardTab, role: Role): TableColumn<AnyRow>[] {
+function columnsFor(
+  tab: DashboardTab,
+  role: Role,
+  onConfirmPayment?: (orderId: string) => void,
+  confirmingId?: string | null,
+): TableColumn<AnyRow>[] {
   if (tab === "orders") {
     return [
       { header: "Order", cell: (row) => (isOrder(row) ? row.orderNumber : "—") },
@@ -109,6 +116,26 @@ function columnsFor(tab: DashboardTab, role: Role): TableColumn<AnyRow>[] {
         header: "Date",
         cell: (row) => (isOrder(row) ? shortDate(row.createdAt) : "—"),
       },
+      ...(role === "admin" && onConfirmPayment
+        ? [
+            {
+              header: "Payment",
+              cell: (row: AnyRow) =>
+                isOrder(row) && row.status === "pending_payment" ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={confirmingId === row.id}
+                    onClick={() => onConfirmPayment(row.id)}
+                  >
+                    {confirmingId === row.id ? "Confirming…" : "Confirm payment"}
+                  </Button>
+                ) : (
+                  "—"
+                ),
+            },
+          ]
+        : []),
     ];
   }
 
@@ -221,16 +248,20 @@ export function DashboardTables({
   role,
   filters,
   onChange,
+  onPaymentConfirmed,
 }: {
   role: Role;
   filters: DashboardFilters;
   onChange: (patch: Partial<DashboardFilters>) => void;
+  onPaymentConfirmed?: () => void;
 }) {
   const allowedTabs = TABS[role];
   const activeTab: DashboardTab = allowedTabs.includes(filters.tab)
     ? filters.tab
     : (allowedTabs[0] ?? "orders");
   const [reloadKey, setReloadKey] = useState(0);
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
 
   const activeStatus =
     activeTab === "orders"
@@ -278,8 +309,28 @@ export function DashboardTables({
     loading,
   } = useAsyncData<PaginatedTable<AnyRow>>(queryKey, fetchTable);
 
+  async function confirmPayment(orderId: string): Promise<void> {
+    if (confirmingId) return;
+    setConfirmingId(orderId);
+    setConfirmError(null);
+    try {
+      await apiPost(`/api/admin/orders/${orderId}/confirm-payment`);
+      setReloadKey((key) => key + 1);
+      onPaymentConfirmed?.();
+    } catch (cause) {
+      setConfirmError(cause instanceof Error ? cause.message : "Could not confirm payment");
+    } finally {
+      setConfirmingId(null);
+    }
+  }
+
   return (
     <div className="space-y-4">
+      {confirmError && (
+        <p className="rounded-lg border border-red-400/25 bg-red-400/5 px-4 py-2 text-sm text-red-200">
+          {confirmError}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         {allowedTabs.map((tab) => (
           <button
@@ -308,7 +359,7 @@ export function DashboardTables({
       <DataTable
         title={`${TAB_LABELS[activeTab]} details`}
         description="Filtered and paginated directly in MongoDB"
-        columns={columnsFor(activeTab, role)}
+        columns={columnsFor(activeTab, role, confirmPayment, confirmingId)}
         table={table}
         loading={loading}
         error={error}

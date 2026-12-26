@@ -45,7 +45,7 @@ Paste the result into `BETTER_AUTH_SECRET`. Minimum required values to boot the 
 
 > `.env` is git-ignored. Never commit real secrets, and never put a secret in a `NEXT_PUBLIC_` variable.
 
-Optional providers (Stripe, R2, Cloudinary, Gemini) already have placeholders in `.env.example`. They are not needed until their implementation phases. Google login is implemented — see below.
+Private digital files use `STORAGE_PROVIDER=local` and `LOCAL_STORAGE_DIR=.storage` by default — **no Cloudflare R2 account is needed**. Stripe payments are verified on the success return — **no webhook is needed**. Optional providers (Stripe, Gemini, Google, Cloudinary, and opt-in R2) are documented in `.env.example`. Gemini is optional: without `GEMINI_API_KEY`, the AI assistant answers from a grounded catalog guide. Google login is implemented — see below.
 
 ### Google sign-in (optional but enabled)
 

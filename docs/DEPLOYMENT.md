@@ -1,65 +1,101 @@
 # Deployment — PixelMart
 
+**No Cloudflare R2 account and no Stripe webhook are required.** Digital files live on a private persistent disk, and Stripe payments are verified on the success return by calling the Stripe API from Express.
+
 ## Environments
 
-| Env        | Purpose         | Data                                                             |
-| ---------- | --------------- | ---------------------------------------------------------------- |
-| Local      | Development     | Local MongoDB, Stripe test keys, R2 test bucket                  |
-| Staging    | Integration/E2E | Separate MongoDB, Stripe test mode, separate R2 bucket           |
-| Production | Live            | Managed MongoDB, Stripe live keys, private R2 bucket, Cloudinary |
+| Env        | Purpose         | Data                                                                 |
+| ---------- | --------------- | -------------------------------------------------------------------- |
+| Local      | Development     | Local MongoDB, Stripe test keys, local private `.storage` folder     |
+| Staging    | Integration/E2E | Separate MongoDB, Stripe test mode, separate private volume          |
+| Production | Live            | Managed MongoDB, Stripe live keys, persistent private volume, Gemini |
 
 Never share credentials across environments. Copy `.env.example` to `.env` and fill real values; `.env` is git-ignored.
 
-## Build & run (beginner-friendly)
+## Build & run locally (beginner-friendly)
 
 ```bash
-# 1. Install all workspace dependencies
-npm install
-
-# 2. Check types and run tests
-npm run typecheck
-npm test
-
-# 3. Start the API (terminal 1)
-npm run dev:server
-
-# 4. Start the web app (terminal 2)
-npm run dev:web
-
-# 5. Create the first admin (once, manually)
-npm run seed:admin
+npm install                  # 1. install every workspace at once
+npm run verify               # 2. typecheck + lint + format check + tests
+npm run build                # 3. production build of the Next.js client
+npm run dev:server           # 4. API at http://localhost:4000 (terminal 1)
+npm run dev:web              # 5. site at http://localhost:3000 (terminal 2)
+npm run seed:admin           # 6. create the first admin ONCE, manually
 ```
 
-`npm run dev:server` uses `tsx watch` so the API restarts on file changes. `npm run dev:web` starts Next.js in development mode. Open `http://localhost:3000` for the site and `http://localhost:4000/health` for the API health check.
+`npm run dev:server` uses `tsx watch` so the API restarts on file changes. For a production-style run, use `npm run start --workspace apps/server` and `npm start --workspace apps/web` after `npm run build`.
 
-## Containers
+## Production topology
 
-Multi-stage Dockerfiles per app, running as a non-root user, with compiled output only. Secrets are injected at runtime from the platform's secret store — never baked into images.
+- **Web:** Next.js production build (`npm run build --workspace apps/web`, then `npm start --workspace apps/web`).
+- **API:** Express server (`npm run start --workspace apps/server`). It creates MongoDB indexes on startup and runs `assertProductionConfig()` before accepting traffic.
+- **Database:** managed MongoDB (e.g. Atlas) with backups. Six application collections plus Better Auth's own auth collections.
+- **Files:** a **private persistent volume** mounted at `LOCAL_STORAGE_DIR` (outside `apps/web/public`), shared by the API. `STORAGE_PROVIDER=local` is the default in every environment. No R2 bucket is needed. Signed 300-second HMAC URLs gate upload and download; downloads recheck the paid order.
+- **Payments:** Stripe Checkout, USD. No webhook endpoint is needed; `POST /api/orders/verify` retrieves the Checkout Session from Stripe using `STRIPE_SECRET_KEY` on the success return.
+- **AI:** Gemini called only from Express using `GEMINI_API_KEY`; optional (grounded catalog fallback when unset).
+- **Images:** Cloudinary is optional for public product/category images.
 
-## Infrastructure
+> If you want to scale the API to **multiple instances**, all instances must share the same private volume (e.g. NFS) or you must explicitly opt into R2 (`STORAGE_PROVIDER=r2` plus R2 credentials). Do not use separate local disks per instance.
 
-- **Server:** stateless Express container(s) behind a reverse proxy/load balancer.
-- **Database:** managed MongoDB (e.g., Atlas) with backups; indexes created on startup by `createIndexes()`.
-- **Files:** private Cloudflare R2 bucket (S3-compatible) for digital products; Cloudinary for public images.
-- **Payments:** Stripe webhook endpoint must be publicly reachable over HTTPS.
-- **AI:** Gemini API key stored server-side only.
+## Production environment variables
+
+Server (secrets; set in the host's secret store, never in the frontend):
+
+| Variable                                                       | Purpose                                                                                             |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `NODE_ENV=production`                                          | Enables startup config assertions and secure defaults                                               |
+| `PORT`                                                         | API listen port (default `4000`)                                                                    |
+| `APP_URL`                                                      | Public web origin; **must equal the JWT audience** (`aud`)                                          |
+| `BETTER_AUTH_URL`                                              | Public API origin; **must equal the JWT issuer** (`iss`) and serve `/api/auth/jwks`                 |
+| `PUBLIC_API_URL`                                               | Browser-reachable API origin used to build signed storage links (usually same as `BETTER_AUTH_URL`) |
+| `CORS_ORIGIN`                                                  | Comma-separated explicit web origins; wildcards are rejected with credentials                       |
+| `COOKIE_CROSS_SITE`                                            | `true` when web and API are on different top-level domains (`SameSite=None; Secure`)                |
+| `MONGODB_URI`, `MONGODB_DB`                                    | MongoDB connection and database name                                                                |
+| `BETTER_AUTH_SECRET`                                           | Random ≥32-byte secret shared with Better Auth                                                      |
+| `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`                  | Stripe live keys (no `STRIPE_WEBHOOK_SECRET`)                                                       |
+| `STRIPE_SUCCESS_URL`, `STRIPE_CANCEL_URL`, `STRIPE_FAILED_URL` | Public return URLs on the web origin                                                                |
+| `STORAGE_PROVIDER=local`, `LOCAL_STORAGE_DIR`                  | Persistent private volume path (required in production)                                             |
+| `SIGNED_URL_TTL_SECONDS`                                       | Signed download TTL (default `300`)                                                                 |
+| `GEMINI_API_KEY`, `GEMINI_MODEL`                               | Optional AI key; default model `gemini-3.5-flash-lite`                                              |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                     | Optional Google sign-in                                                                             |
+| `CLOUDINARY_*`                                                 | Optional public image hosting                                                                       |
+| `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`                  | Used **only** by manual `npm run seed:admin`                                                        |
+
+Client (public only; `NEXT_PUBLIC_API_URL` is inlined at **build time** and must match `PUBLIC_API_URL`; `NEXT_PUBLIC_GOOGLE_ENABLED` toggles the Google button):
+
+```bash
+NEXT_PUBLIC_API_URL=https://api.your-domain.com npm run build --workspace apps/web
+```
+
+No secret may use the `NEXT_PUBLIC_` prefix. HTTPS is required for all non-local public URLs.
+
+## Reverse proxy checklist
+
+- Route `https://api.your-domain.com/*` to Express and `https://your-domain.com/*` to Next.js.
+- Forward `Host`, `Origin`, `X-Forwarded-For`, `X-Forwarded-Proto`, and cookies.
+- Do **not** serve `LOCAL_STORAGE_DIR` as static files.
+- Keep `/health` reachable for liveness checks.
 
 ## CI/CD
 
-GitHub Actions pipeline: install → typecheck → lint/tests → build → deploy web and server → run `createIndexes()` → smoke test `/health` and webhook reachability. The admin seed is **manual** and is not part of automated deployment.
+Suggested pipeline: `npm install` → `npm run verify` → `npm run build` → deploy web and server → run `npm run seed:admin` manually once on a fresh DB → smoke test `/health`, `/api/auth/jwks`, `/api/ai/chat`, and a direct GET on key web routes. DB indexes are created automatically on API startup; roll back by redeploying the previous image (DB changes are additive).
 
-## Environment variables
+## Post-deploy verification (run against the real URLs)
 
-Server (secrets): `NODE_ENV`, `PORT`, `LOG_LEVEL`, `APP_URL`, `BETTER_AUTH_URL`, `CORS_ORIGIN`, `MONGODB_URI`, `MONGODB_DB`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (optional social login), `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_SUCCESS_URL`, `STRIPE_CANCEL_URL`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_ENDPOINT`, `SIGNED_URL_TTL_SECONDS`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `GEMINI_API_KEY` (optional, enables live AI picks; otherwise bestseller fallback), `GEMINI_MODEL` (optional, default `gemini-2.5-flash`), and seed-only `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`.
+```bash
+curl https://api.your-domain.com/health
+curl https://api.your-domain.com/api/auth/jwks
+curl -X POST https://api.your-domain.com/api/ai/chat \
+  -H "Content-Type: application/json" \
+  -d '{"message":"What is PixelMart about?"}'
+curl -X OPTIONS https://api.your-domain.com/api/products \
+  -H "Origin: https://your-domain.com" -H "Access-Control-Request-Method: GET" -i
+```
 
-Client (public only): `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_APP_URL`. No secret may use the `NEXT_PUBLIC_` prefix.
+Then open the live site, register a buyer, verify `/me` profile update, apply to sell, approve as admin, upload a private file, create/approve a product, check out with Stripe (test mode first), verify payment, download the file, and check all three dashboards.
 
-## Post-deploy checklist
+### Verification already performed in this repository
 
-- [ ] `/health` returns OK.
-- [ ] `/api/auth/jwks` is reachable by clients.
-- [ ] Stripe webhook endpoint verifies events and is not replaying duplicates.
-- [ ] R2 bucket is private; signed URLs expire; no public bucket policy.
-- [ ] Admin seed run manually once; admin password not stored in code.
-- [ ] Monitoring/alerts configured for 5xx rates and failed webhooks.
-- [ ] Rollback: redeploy previous image tag; DB changes are additive/compatible.
+- `npm run verify` (typecheck, lint, format, 91 tests) and `npm run build` pass.
+- A **local production-mode stack** (`NODE_ENV=production`, Next.js production build + Express production startup, private local volume, Stripe test mode, live Gemini) was started on ports 3100/4100 and verified: 56/56 route/API/CORS/auth/AI checks and 22/22 E2E checks (admin login → seller approval → private local upload → product approval → Stripe checkout → paid-order download → dashboards) passed.
+- **External hosting was not deployed or verified from this environment.** Do not treat an external deployment as successful until the post-deploy commands above pass against the real domain.

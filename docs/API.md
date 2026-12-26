@@ -116,6 +116,8 @@ On the success return, `POST /orders/verify` with `{ sessionId }` asks Express t
 
 ## File upload/download lifecycle
 
+**Profile updates:** `PATCH /api/me` accepts only `displayName` and `avatarUrl` (strict schema); role, status, and ids are rejected. Display name changes are mirrored to Better Auth's user record so the session menu updates as well.
+
 **Upload:** `POST /seller/uploads/sign` validates the file name/MIME type/size, creates a key under `sellers/<sellerId>/`, and returns `{ fileKey, uploadUrl, method: "PUT", expiresIn }`. The seller uploads directly to the configured provider and passes the returned `fileKey` into product create/update. The service rejects any key outside the seller's own prefix. Public images go to Cloudinary; their public URLs may be stored.
 
 **Provider selection:** `STORAGE_PROVIDER=local|r2`, default **`local` in every environment (no R2 account required)**. `local` writes digital files to `LOCAL_STORAGE_DIR` (must be set to a persistent volume in production), never inside `apps/web/public`, and issues HMAC-signed, short-lived URLs on `PUBLIC_API_URL` to `/api/storage/upload` and `/api/storage/download` instead of public paths. Every signed ticket is bound to seller ownership or paid-order entitlement, and tokens are redacted from request logs. `r2` is strictly opt-in (`STORAGE_PROVIDER=r2` plus R2 credentials).
@@ -133,6 +135,8 @@ All `/api/dashboard/*` endpoints require JWKS/session authentication, re-read th
 | GET    | `/dashboard/products` | seller, admin        | Own products (seller), all products (admin)                                  |
 | GET    | `/dashboard/reviews`  | buyer, seller, admin | Own reviews (buyer), reviews on own products (seller), all reviews (admin)   |
 | GET    | `/dashboard/users`    | admin                | All accounts with role/status filters                                        |
+
+**Admin payment confirmation:** `POST /api/admin/orders/:id/confirm-payment` (admin only) confirms a `pending_payment` order when payment was settled out of band. It uses an atomic compare-and-set `pending_payment → paid` transition, records `adminConfirmedBy`, increments each item's `salesCount` once, unlocks downloads, and is idempotent on replay. In the admin dashboard, pending rows in the Orders tab expose a **Confirm payment** button.
 
 - `/dashboard/overview?range=30d|90d|12m` (default `30d`) uses `$match`, `$unwind`, `$group`, `$lookup`, `$facet` and `$dateToString` pipelines over the six application collections — no hardcoded statistics. Admin gets total sales, commission, seller earnings, orders, total users, new-user series, category revenue and pending moderation counts; seller gets gross sales, commission, net earnings, orders, visible reviews and product-status counts; buyer gets orders placed, total spent, owned products and reviews written.
 - Table endpoints accept `q`, `from`, `to` (`YYYY-MM-DD`), `range`, `rating` (1–5), `page` and `limit` (≤50), plus status filters (`status`), and `role` on `/users`. When `from` is absent, `range` filters the table to the same window as the overview. Pagination and totals come from one `$facet` pipeline.
@@ -156,10 +160,10 @@ The browser uses one reusable `RecommendationsSection` (`apps/web/src/components
 
 `POST /api/ai/chat` (public, no sign-in, no client AI key) answers **any** question — including "What is PixelMart about?", how buying/selling/moderation/downloads/payments work, catalog discovery, and general knowledge.
 
-| Field       | Type                                     | Notes                                                        |
-| ----------- | ---------------------------------------- | ------------------------------------------------------------ |
-| `message`   | string (1–2000)                          | The visitor's question                                       |
-| `history`   | `{ role: "user" \| "assistant", content }`[] (≤10) | Optional prior turns; `system` roles are rejected   |
+| Field     | Type                                               | Notes                                             |
+| --------- | -------------------------------------------------- | ------------------------------------------------- |
+| `message` | string (1–2000)                                    | The visitor's question                            |
+| `history` | `{ role: "user" \| "assistant", content }`[] (≤10) | Optional prior turns; `system` roles are rejected |
 
 Response: `{ data: { answer, source: "gemini" | "fallback", suggestions: RecommendationItem[] } }`.
 

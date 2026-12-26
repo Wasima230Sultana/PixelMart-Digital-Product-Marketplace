@@ -5,16 +5,19 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   CalendarDays,
+  Check,
   LockKeyhole,
   LogOut,
   Mail,
   PackageCheck,
+  Pencil,
   ShieldCheck,
   UserRound,
+  X,
 } from "lucide-react";
 import type { Role } from "@pixelmart/shared";
 import { logout, useSession } from "@/lib/auth-client";
-import { ApiError, apiGet } from "@/lib/api";
+import { ApiError, apiGet, apiPatch } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -64,11 +67,16 @@ function DetailRow({
 
 export default function AccountPage() {
   const router = useRouter();
-  const { data: session, isPending } = useSession();
+  const { data: session, isPending, refetch } = useSession();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [owned, setOwned] = useState<{ forId: string; count: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [editing, setEditing] = useState(false);
+  const [nameDraft, setNameDraft] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState(false);
 
   const sessionId = session?.user.id;
   const loading = Boolean(session && !profile && !error);
@@ -119,6 +127,30 @@ export default function AccountPage() {
     setProfile(null);
     setError(null);
     setReloadKey((current) => current + 1);
+  }
+
+  function startEditing(): void {
+    setNameDraft(profile?.displayName ?? "");
+    setSaveError(null);
+    setSavedNotice(false);
+    setEditing(true);
+  }
+
+  async function saveProfile(): Promise<void> {
+    if (!profile || saving) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const updated = await apiPatch<Profile>("/api/me", { displayName: nameDraft.trim() });
+      setProfile(updated);
+      setEditing(false);
+      setSavedNotice(true);
+      await refetch();
+    } catch (cause) {
+      setSaveError(cause instanceof Error ? cause.message : "Could not update your profile");
+    } finally {
+      setSaving(false);
+    }
   }
 
   if (isPending || loading) {
@@ -197,14 +229,64 @@ export default function AccountPage() {
 
         <div className="mt-8 grid gap-5 md:grid-cols-2">
           <Card>
-            <CardHeader className="pb-2">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
               <CardTitle className="flex items-center gap-2 text-lg">
                 <UserRound className="h-4 w-4 text-brand-400" />
                 Profile details
               </CardTitle>
+              {!editing && (
+                <Button type="button" variant="outline" size="sm" onClick={startEditing}>
+                  <Pencil className="h-3.5 w-3.5" />
+                  Edit profile
+                </Button>
+              )}
             </CardHeader>
             <CardContent className="divide-y divide-white/5">
-              <DetailRow icon={UserRound} label="Display name" value={profile.displayName} />
+              {editing ? (
+                <div className="space-y-3 py-3">
+                  <label
+                    htmlFor="display-name"
+                    className="text-xs uppercase tracking-wide text-slate-500"
+                  >
+                    Display name
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      id="display-name"
+                      value={nameDraft}
+                      maxLength={80}
+                      disabled={saving}
+                      onChange={(event) => setNameDraft(event.target.value)}
+                      className="h-10 min-w-0 flex-1 rounded-lg border border-white/15 bg-ink-950 px-3 text-sm text-white outline-none focus:border-brand-400"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={saving || !nameDraft.trim()}
+                      onClick={() => void saveProfile()}
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      {saving ? "Saving…" : "Save"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={saving}
+                      onClick={() => setEditing(false)}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      Cancel
+                    </Button>
+                  </div>
+                  {saveError && <p className="text-xs text-red-300">{saveError}</p>}
+                </div>
+              ) : (
+                <DetailRow icon={UserRound} label="Display name" value={profile.displayName} />
+              )}
+              {savedNotice && !editing && (
+                <p className="py-2 text-xs text-emerald-300">Profile updated.</p>
+              )}
               <DetailRow icon={Mail} label="Email" value={profile.email} />
               <DetailRow icon={CalendarDays} label="Account id" value={profile.id} />
             </CardContent>

@@ -1,6 +1,6 @@
 # PixelMart
 
-Production-ready, multi-vendor marketplace for **digital products**, built with Next.js App Router, Express, MongoDB, Better Auth, Stripe, Cloudflare R2, Cloudinary, Gemini, and Framer Motion.
+Production-ready, multi-vendor marketplace for **digital products**, built with Next.js App Router, Express, MongoDB, Better Auth, Stripe, Gemini, and Framer Motion. **Private local disk storage (no Cloudflare R2 required) and Stripe success-return verification (no webhook).**
 
 ## Documentation
 
@@ -10,12 +10,12 @@ Start with the [Setup guide](docs/SETUP.md) — it explains every command in beg
 - [Functional requirements](docs/FUNCTIONAL-REQUIREMENTS.md) — numbered requirements by phase
 - [Non-functional requirements](docs/NON-FUNCTIONAL-REQUIREMENTS.md) — quality targets
 - [Database](docs/DATABASE.md) — the **exactly six** application collections, indexes, aggregations
-- [API](docs/API.md) — endpoints, permissions, auth/payment/file flows
+- [API](docs/API.md) — endpoints, permissions, auth/payment/file/AI flows
 - [Architecture](docs/ARCHITECTURE.md) — topology, layering, trust model
 - [Roadmap](docs/DEVELOPMENT-ROADMAP.md) — phases and feature dependencies
-- [Security](docs/SECURITY.md) — auth, JWT/JWKS, RBAC, ownership, payments, files
+- [Security](docs/SECURITY.md) — auth, JWT/JWKS, RBAC, ownership, payments, files, CORS
 - [Testing](docs/TESTING.md) — test layers and quality gates
-- [Deployment](docs/DEPLOYMENT.md) — environments, build, CI/CD, env vars
+- [Deployment](docs/DEPLOYMENT.md) — environments, production config, verification checklist
 
 ## Repository layout
 
@@ -23,7 +23,7 @@ Start with the [Setup guide](docs/SETUP.md) — it explains every command in beg
 apps/web          Next.js App Router client (Tailwind + shadcn/ui + Framer Motion)
 apps/server       Express API (auth, RBAC, payments, storage, AI)
 packages/shared   Shared types, Zod schemas, role/permission constants
-docs              The ten design documents
+docs              The ten design documents + screenshots/
 ```
 
 We use **npm workspaces** (no extra package manager required).
@@ -51,72 +51,40 @@ npm run seed:admin
 
 The seed is idempotent and will never overwrite an existing admin password or promote an existing non-admin account.
 
-## Current status
+## Features implemented
 
-**Phases 0–5** are implemented: workspace/tooling foundation, documentation, validated env config, error/logging infrastructure, the six collection schemas and indexes, repositories, Better Auth with a MongoDB adapter, the manual admin seed, full auth/RBAC, the public storefront, seller/admin management, and buyer cart/checkout/payments.
+- **Auth & RBAC:** email/password + optional Google sign-in via Better Auth (MongoDB adapter), httpOnly cookies, RS256 JWTs verified via JWKS, live role/status re-read from MongoDB on every request, strict ownership checks, suspended-account blocking.
+- **Storefront:** responsive navbar/footer, hero search, categories, featured/trending products, featured creators, verified reviews, Explore Products with filters/sorting/pagination, product details, loading/empty/error states.
+- **AI assistant & recommendations:** `POST /api/ai/chat` answers **any** question (including "What is PixelMart about?"), grounded in app facts and a live approved-product snapshot; recommendations (`GET /api/ai/recommendations`) return only MongoDB-verified approved product IDs. Gemini runs exclusively in Express (`GEMINI_API_KEY`, default `gemini-3.5-flash-lite`), with a grounded catalog fallback when unavailable, strict validation, output sanitization, rate limiting, and no browser key. Available via the homepage AI discovery section and the floating **Ask AI** widget on every route.
+- **Seller & admin management:** buyer seller applications with resubmission/rejection reasons, admin approval that promotes to seller, seller product CRUD/draft→review→approval lifecycle, admin moderation with reasons, category management, private scoped file upload tickets.
+- **Private files (no R2):** `STORAGE_PROVIDER=local` by default in **all** environments; files are stored in `LOCAL_STORAGE_DIR` outside `apps/web/public` and served via 300-second HMAC-signed `/api/storage/upload` and `/api/storage/download` URLs with paid-order rechecks at read time. R2 is strictly opt-in.
+- **Cart & Stripe payments (no webhook):** buyer-only cart/checkout, server-computed USD totals, `POST /api/orders/checkout` creates a Stripe Checkout session, `POST /api/orders/verify` retrieves the session from Stripe on the success return and atomically fulfills the order once. Repeat purchases are blocked; downloads unlock only after verification.
+- **Admin payment confirmation:** admins can manually confirm a `pending_payment` order from the platform dashboard's Orders tab (`POST /api/admin/orders/:id/confirm-payment`), using the same idempotent pending→paid transition, sales-counter increment, and ownership rules.
+- **Profile updates:** `/me` includes an **Edit profile** form for display name (`PATCH /api/me`); role/status/user id are rejected by strict validation, and Better Auth's user record stays in sync.
+- **Role-scoped dashboards:** `/me/dashboard`, `/seller/dashboard`, `/admin/dashboard` compute every statistic from MongoDB aggregations — no hardcoded numbers.
+- **Reviews:** verified reviews from paid buyer orders, with admin hide moderation.
 
-Phase 2 delivers:
+## Screenshots
 
-- Email/password registration (always a buyer), login, logout and httpOnly session cookies, plus Google sign-in on both auth pages (one reusable button, same buyer hook).
-- A complete public storefront: responsive navbar/footer, hero search, categories, featured and trending products, featured creators, verified reviews, Explore Products with filters/pagination, and product details — all fed by real read APIs and showing loading/empty/error states.
-- RS256 JWTs from Better Auth's JWT plugin; Express verifies them against JWKS and re-reads role/status from MongoDB on every request.
-- `verifyToken`, `verifyAdmin`, `verifySeller`, `verifyBuyer` and ownership guards; suspended accounts are blocked.
-- Next.js login, register, account (`/me`) and session menu built from reusable shadcn-style components. The browser exchanges its cookie for a JWT and refreshes it after a reload or expiry.
+Captured from the live production-mode stack (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)):
 
-Security tests pass (`npm test`): tampered/expired/`alg: none` tokens, role escalation via token claims or request bodies, blocked accounts, expired and signed-out sessions, reload persistence and ownership checks. Public API tests cover filtering, visibility rules, highlights, detail data and the dev-only seed.
+| Screen                                  | Image                                                   |
+| --------------------------------------- | ------------------------------------------------------- |
+| Homepage hero                           | ![Home](docs/screenshots/home.png)                      |
+| AI discovery, chat & live Gemini answer | ![AI answer](docs/screenshots/ai-chat-answer.png)       |
+| AI assistant starter state              | ![AI assistant](docs/screenshots/ai-assistant.png)      |
+| Catalog                                 | ![Catalog](docs/screenshots/catalog.png)                |
+| Product detail                          | ![Product detail](docs/screenshots/product-detail.png)  |
+| Login                                   | ![Login](docs/screenshots/login.png)                    |
+| Cart                                    | ![Cart](docs/screenshots/cart.png)                      |
+| Role-gated admin dashboard              | ![Dashboard gate](docs/screenshots/dashboard-gated.png) |
 
-Phases 3 and 4 add:
+## Verification status
 
-- Admin category management (`/admin/categories`) and buyer seller applications with resubmission, rejection reasons and approval that promotes the applicant to seller (`/seller-applications`, `/admin/applications`).
-- Seller product CRUD with strict ownership (`/seller/products`) — draft → submit → `pending_review` → approved/rejected; editing price, description or the digital file of a live product returns it to review; deleting archives it.
-- Seller-only short-lived storage tickets (`/seller/uploads/sign`); every object key is scoped to `sellers/<sellerId>/` and files stay private. `STORAGE_PROVIDER=local` (development only) writes to `LOCAL_STORAGE_DIR` outside `apps/web/public`; production keeps using Cloudflare R2.
-- Admin moderation (`/admin/products`) with required rejection reasons. Only approved products from active sellers are public.
-- Reusable role-gated shadcn-style screens: `/apply`, `/seller/products`, `/seller/products/new`, `/seller/products/[id]/edit`, `/admin/products`, `/admin/applications`, `/admin/categories`.
-- `apps/server/src/routes/management.test.ts` covers the full permission matrix, ownership violations, status transitions, rejection reasons, scoped uploads and order-item snapshot durability.
-
-The catalog now supports combined search, category, price, rating and file-type filters with all five sort options, Mongo-backed pagination and URL-synchronized controls (`apps/server/src/routes/catalog-filters.test.ts`). Private downloads are available via `/products/:id/download` — they still require a paid order, and the local storage endpoints recheck entitlement before streaming (never from a public path).
-
-Phase 5 adds buyer cart and Stripe payments (no webhook):
-
-- A `localStorage`-backed cart (`/cart`) with add-to-cart buttons on catalog cards and product detail pages; `/checkout` is buyer-gated and recalculates all totals on the server.
-- `POST /api/orders/checkout` creates or renews a `pending_payment` order and Stripe Checkout Session using `STRIPE_SECRET_KEY`, and returns the public `STRIPE_PUBLISHABLE_KEY` for Stripe.js redirect (with Checkout URL fallback). Owned products are blocked with `409 ALREADY_OWNED`.
-- `POST /api/orders/verify` retrieves the Checkout Session from Stripe on the success return, checks `paid`/amount/currency and order ownership, and performs an atomic `pending_payment → paid` transition. Unique indexes and the partial unique `purchaseKey` index prevent duplicate fulfillment; replayed calls are no-ops. Downloads unlock only after verification.
-- Reusable `/checkout/success`, `/checkout/failed`, `/checkout/cancel` pages and `/orders` purchase history with re-download; `apps/server/src/routes/orders.test.ts` covers the full payment matrix.
-
-Role-scoped dashboards (Phase 7, aggregation half):
-
-- `GET /api/dashboard/overview`, `/orders`, `/products`, `/reviews` and `/users` compute every statistic from MongoDB pipelines (`$match`, `$unwind`, `$lookup`, `$group`, `$facet`) over the six application collections — no dummy numbers. Gross sales, 10% per-item commission, net earnings, purchase counts, owned products and visible-review distributions all come from real paid orders and reviews.
-- Every endpoint verifies the JWT/JWKS or session, re-reads the live user role/status and scopes pipelines by the authenticated application user id; role/status/user id cannot be supplied by the client.
-- Reusable dashboard UI (`apps/web/src/components/dashboard/`) powers `/me/dashboard` (buyer), `/seller/dashboard` (seller), `/admin/dashboard` (admin) and `/dashboard` (role redirect) with KPI cards, charts, tabbed tables, URL-synced filters, pagination and loading/empty/error states.
-- `apps/server/src/routes/dashboard.test.ts` verifies the exact aggregated amounts and the full role/ownership matrix.
-
-AI product recommendations (Phase 7, AI half):
-
-- `GET /api/ai/recommendations?q=...&productId=...&limit=4` is public and calls Gemini **only from Express** (`GEMINI_API_KEY` header, redacted from logs, optional `GEMINI_MODEL`). No key or AI SDK is shipped to the browser.
-- Gemini receives only public data for up to 24 approved, active products from active sellers; returned IDs are deduplicated, validated as ObjectIds, and re-checked against the live approved-product MongoDB filter before real `ProductSummary` objects are returned. Invalid or hallucinated IDs are discarded.
-- On provider errors, missing key, timeouts or zero valid IDs, it falls back to real best-selling approved products with `source: "fallback"`. A reusable `RecommendationsSection` renders loading, empty, error/retry and honest AI-vs-bestseller labels on the homepage and product detail page.
-- `apps/server/src/routes/ai.test.ts` covers valid ID mapping, forged/draft/suspended/duplicate ID rejection, fallback paths, prompt data boundaries, validation and key safety.
-
-Later phases (review creation/moderation, hardening, deployment) are **not yet implemented** and require approval before starting.
-
-### Where authentication lives
-
-| Concern            | File                                                                                                                                           |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Better Auth setup  | `apps/server/src/auth/auth.ts`                                                                                                                 |
-| JWT/JWKS + RBAC    | `apps/server/src/auth/verify.ts`                                                                                                               |
-| Protected profile  | `apps/server/src/routes/me.ts`                                                                                                                 |
-| Ownership guards   | `apps/server/src/lib/ownership.ts`                                                                                                             |
-| Browser auth       | `apps/web/src/lib/auth-client.ts`, `apps/web/src/lib/api.ts`                                                                                   |
-| Auth screens       | `apps/web/src/components/auth/`                                                                                                                |
-| Public catalog API | `apps/server/src/services/catalog.service.ts`, `apps/server/src/routes/public.ts`                                                              |
-| Storefront         | `apps/web/src/components/home/`, `apps/web/src/components/products/`, `apps/web/src/hooks/use-public-data.ts`                                  |
-| Cart / checkout    | `apps/web/src/lib/cart.tsx`, `apps/web/src/lib/orders-api.ts`, `apps/web/src/components/cart/`, `apps/web/src/components/checkout/`            |
-| Orders & payments  | `apps/server/src/services/order.service.ts`, `apps/server/src/lib/stripe.ts`, `apps/server/src/routes/orders.ts`                               |
-| Dashboards         | `apps/server/src/repositories/dashboard.repository.ts`, `apps/server/src/services/dashboard.service.ts`, `apps/server/src/routes/dashboard.ts` |
-| Dashboard UI       | `apps/web/src/components/dashboard/`, `apps/web/src/lib/dashboard-api.ts`, `apps/web/src/lib/dashboard-filters.ts`                             |
-| AI recommendations | `apps/server/src/lib/gemini.ts`, `apps/server/src/services/recommendation.service.ts`, `apps/server/src/routes/ai.ts`                          |
-| AI UI              | `apps/web/src/components/ai/recommendations-section.tsx`, `apps/web/src/lib/ai-api.ts`                                                         |
+- `npm run verify` and `npm run build` pass; 91 automated tests pass.
+- Live development stack (`http://localhost:3000` + `http://localhost:4000`) was audited across all 23 frontend routes on direct GET (refresh), public/protected API endpoints, CORS, security headers, auth/RBAC, AI answers, and JWKS — 56/56 checks passed.
+- A local **production-mode** stack (`NODE_ENV=production`, built Next.js client, Express production startup, private local volume, Stripe test mode, live Gemini) passed 56/56 route/API/CORS/auth/AI checks and 22/22 E2E checks (admin login → seller approval → private file upload → product approval → Stripe checkout → paid-order download → dashboards).
+- **External hosting has not been deployed or verified from this environment.** Follow the post-deploy checklist in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) before claiming an external deployment is live.
 
 ## Rules reminder
 

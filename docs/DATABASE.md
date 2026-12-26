@@ -62,18 +62,19 @@ Indexes: `userId` unique, `{ status: 1, submittedAt: -1 }`.
 
 ## 5. `orders`
 
-| Field                                    | Type                                                        | Notes                                          |
-| ---------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------- |
-| `_id`                                    | ObjectId                                                    |                                                |
-| `orderNumber`                            | string                                                      | Unique, human-readable                         |
-| `buyerId`                                | ObjectId → users._id                                        | Ownership scope                                |
-| `items[]`                                | `{ productId, sellerId, title, price, currency, fileName }` | Embedded snapshot                              |
-| `subtotal`, `total`, `currency`          | number, number, `'USD'`                                     | Server-computed                                |
-| `status`                                 | `'pending_payment' \| 'paid' \| 'failed' \| 'refunded'`     |                                                |
-| `paymentProvider`                        | `'stripe'`                                                  |                                                |
-| `paymentIntentId?`, `checkoutSessionId?` | string                                                      | Unique sparse — webhook idempotency            |
-| `purchaseKey`                            | string \| string[]                                          | `${buyerId}:${productId}` per item — see below |
-| `paidAt?`, `createdAt`, `updatedAt`      | Date                                                        |                                                |
+| Field                                    | Type                                                        | Notes                                            |
+| ---------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------ |
+| `_id`                                    | ObjectId                                                    |                                                  |
+| `orderNumber`                            | string                                                      | Unique, human-readable                           |
+| `buyerId`                                | ObjectId → users._id                                        | Ownership scope                                  |
+| `items[]`                                | `{ productId, sellerId, title, price, currency, fileName }` | Embedded snapshot                                |
+| `subtotal`, `total`, `currency`          | number, number, `'USD'`                                     | Server-computed                                  |
+| `status`                                 | `'pending_payment' \| 'paid' \| 'failed' \| 'refunded'`     |                                                  |
+| `paymentProvider`                        | `'stripe'`                                                  |                                                  |
+| `paymentIntentId?`, `checkoutSessionId?` | string                                                      | Unique sparse — payment verification idempotency |
+| `adminConfirmedBy?`                      | string                                                      | Application user id when admin confirms payment  |
+| `purchaseKey`                            | string \| string[]                                          | `${buyerId}:${productId}` per item — see below   |
+| `paidAt?`, `createdAt`, `updatedAt`      | Date                                                        |                                                  |
 
 Indexes:
 

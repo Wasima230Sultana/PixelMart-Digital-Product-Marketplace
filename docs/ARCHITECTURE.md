@@ -42,13 +42,13 @@ Client JWT → verifyToken (JWKS verify + claims + live DB user status/role)
 
 ## Storage separation
 
-| Data                      | Store                                    | Mongo value            |
-| ------------------------- | ---------------------------------------- | ---------------------- |
-| Auth credentials/sessions | Better Auth collections (MongoDB)        | `authUserId` reference |
-| Profiles/roles            | `users`                                  | authoritative document |
-| Public images             | Cloudinary (optional)                    | public URL             |
-| Digital product files     | **Private local disk (default)** or opt-in private R2 | object key only |
-| Downloads                 | HMAC-signed API URL, 300s TTL            | nothing stored         |
+| Data                      | Store                                                 | Mongo value            |
+| ------------------------- | ----------------------------------------------------- | ---------------------- |
+| Auth credentials/sessions | Better Auth collections (MongoDB)                     | `authUserId` reference |
+| Profiles/roles            | `users`                                               | authoritative document |
+| Public images             | Cloudinary (optional)                                 | public URL             |
+| Digital product files     | **Private local disk (default)** or opt-in private R2 | object key only        |
+| Downloads                 | HMAC-signed API URL, 300s TTL                         | nothing stored         |
 
 Private local files live in `LOCAL_STORAGE_DIR` (a persistent volume in production) outside `apps/web/public`, are served only by `/api/storage/download` after rechecking a paid order, and are never exposed as static files.
 

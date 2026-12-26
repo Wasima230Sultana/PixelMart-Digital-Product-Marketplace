@@ -82,7 +82,12 @@ function DashboardContent({
         </>
       ) : null}
 
-      <DashboardTables role={role} filters={filters} onChange={updateFilters} />
+      <DashboardTables
+        role={role}
+        filters={filters}
+        onChange={updateFilters}
+        onPaymentConfirmed={() => setReloadKey((key) => key + 1)}
+      />
     </main>
   );
 }
