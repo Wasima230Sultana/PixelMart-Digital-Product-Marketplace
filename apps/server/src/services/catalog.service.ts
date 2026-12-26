@@ -228,12 +228,16 @@ export async function getProductBySlug(slug: string, req?: Request): Promise<Pro
   const reviewSenders = sellerMap(buyers);
 
   let isOwned = false;
+  let hasReviewed = false;
   if (req) {
     const user = await optionalAuthenticate(req);
     if (user?.role === "buyer") {
-      isOwned = Boolean(
-        await ordersRepository.hasPaidOrder(user.userId, product._id.toHexString()),
-      );
+      const [paidOrder, existingReview] = await Promise.all([
+        ordersRepository.hasPaidOrder(user.userId, product._id.toHexString()),
+        reviewsRepository.findByProductAndBuyer(product._id.toHexString(), user.userId),
+      ]);
+      isOwned = Boolean(paidOrder);
+      hasReviewed = Boolean(existingReview);
     }
   }
 
@@ -244,6 +248,7 @@ export async function getProductBySlug(slug: string, req?: Request): Promise<Pro
     categoryName: category?.name ?? "Digital products",
     reviews: reviews.map((review) => toReview(review, reviewSenders, reviewedProductMap)),
     isOwned,
+    hasReviewed,
   };
 }
 

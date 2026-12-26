@@ -16,9 +16,11 @@ export function AddToCartButton({
   size?: ButtonProps["size"];
   className?: string;
 }) {
-  const { addItem, hasItem } = useCart();
+  const { addItem, hasItem, authorized } = useCart();
   const [justAdded, setJustAdded] = useState(false);
   const inCart = hasItem(product.id) || justAdded;
+
+  if (!authorized) return null;
 
   return (
     <Button
@@ -41,9 +43,11 @@ export function AddToCartButton({
 }
 
 export function AddToCartButtonFull({ product }: { product: CartItem }) {
-  const { addItem, hasItem } = useCart();
+  const { addItem, hasItem, authorized } = useCart();
   const [justAdded, setJustAdded] = useState(false);
   const inCart = hasItem(product.id) || justAdded;
+
+  if (!authorized) return null;
 
   return (
     <Button

@@ -14,32 +14,42 @@ export interface Me {
 }
 
 /** Role always comes from the server, never from a client claim. */
-export function useRole(): { role: Role | null; loading: boolean; signedIn: boolean } {
+export function useRole(): {
+  role: Role | null;
+  userId: string | null;
+  loading: boolean;
+  signedIn: boolean;
+} {
   const { data: session, isPending } = useSession();
-  const [fetchedRole, setFetchedRole] = useState<Role | null>(null);
-  const [loadingRole, setLoadingRole] = useState(true);
+  const [authorization, setAuthorization] = useState<{
+    sessionId: string;
+    me: Me | null;
+  } | null>(null);
 
   useEffect(() => {
-    if (isPending || !session) return;
+    const sessionId = session?.user.id;
+    if (isPending || !sessionId) return;
     let active = true;
     apiGet<Me>("/api/me")
       .then((me) => {
-        if (active) setFetchedRole(me.role);
+        if (active) setAuthorization({ sessionId, me });
       })
       .catch(() => {
-        if (active) setFetchedRole(null);
-      })
-      .finally(() => {
-        if (active) setLoadingRole(false);
+        if (active) setAuthorization({ sessionId, me: null });
       });
     return () => {
       active = false;
     };
-  }, [session, isPending]);
+  }, [session?.user.id, isPending]);
+
+  const sessionId = session?.user.id;
+  const currentAuthorization =
+    authorization?.sessionId === sessionId ? authorization : null;
 
   return {
-    role: session ? fetchedRole : null,
-    loading: isPending || (Boolean(session) && loadingRole),
+    role: currentAuthorization?.me?.role ?? null,
+    userId: currentAuthorization?.me?.id ?? null,
+    loading: isPending || (Boolean(session) && currentAuthorization === null),
     signedIn: Boolean(session),
   };
 }

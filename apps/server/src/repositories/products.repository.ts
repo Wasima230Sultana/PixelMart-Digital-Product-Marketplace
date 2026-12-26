@@ -66,4 +66,32 @@ export const productsRepository = {
   async incrementSalesCount(id: string, by = 1): Promise<void> {
     await collection("products").updateOne({ _id: toObjectId(id) }, { $inc: { salesCount: by } });
   },
+
+  async addVisibleReviewRating(id: string, rating: number): Promise<boolean> {
+    const result = await collection("products").updateOne({ _id: toObjectId(id) }, [
+      {
+        $set: {
+          averageRating: {
+            $divide: [
+              {
+                $add: [
+                  {
+                    $multiply: [
+                      { $ifNull: ["$averageRating", 0] },
+                      { $ifNull: ["$reviewCount", 0] },
+                    ],
+                  },
+                  rating,
+                ],
+              },
+              { $add: [{ $ifNull: ["$reviewCount", 0] }, 1] },
+            ],
+          },
+          reviewCount: { $add: [{ $ifNull: ["$reviewCount", 0] }, 1] },
+          updatedAt: new Date(),
+        },
+      },
+    ]);
+    return result.matchedCount === 1;
+  },
 };

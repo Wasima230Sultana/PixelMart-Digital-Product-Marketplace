@@ -14,6 +14,7 @@ import { localStorageRouter } from "./routes/local-storage.js";
 import { meRouter } from "./routes/me.js";
 import { ordersRouter } from "./routes/orders.js";
 import { publicRouter } from "./routes/public.js";
+import { reviewsRouter } from "./routes/reviews.js";
 import { sellerApplicationsRouter } from "./routes/seller-applications.js";
 import { sellerRouter } from "./routes/seller.js";
 
@@ -48,6 +49,7 @@ export function createApp(): Express {
   app.use("/api/seller", sellerRouter);
   app.use("/api/admin", adminRouter);
   app.use("/api/ai", aiRouter);
+  app.use("/api/reviews", reviewsRouter);
   app.use("/api", publicRouter);
 
   app.use("/api", notFoundHandler);
