@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { useRole } from "@/hooks/use-role";
 
 /** Public product snapshot stored locally; prices are always recomputed on the server. */
 export interface CartItem {
@@ -20,6 +21,7 @@ interface CartContextValue {
   count: number;
   subtotal: number;
   hydrated: boolean;
+  authorized: boolean;
   hasItem: (id: string) => boolean;
   addItem: (item: CartItem) => void;
   removeItem: (id: string) => void;
@@ -27,11 +29,16 @@ interface CartContextValue {
 }
 
 const STORAGE_KEY = "pixelmart.cart.v1";
+const EMPTY_CART_ITEMS: CartItem[] = [];
 const CartContext = createContext<CartContextValue | null>(null);
 
-function readStoredItems(): CartItem[] {
+function storageKey(userId: string): string {
+  return `${STORAGE_KEY}.${userId}`;
+}
+
+function readStoredItems(key: string): CartItem[] {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(key);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -50,30 +57,45 @@ function readStoredItems(): CartItem[] {
 }
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [items, setItems] = useState<CartItem[]>([]);
-  const [hydrated, setHydrated] = useState(false);
+  const { role, userId, loading: authorizationLoading } = useRole();
+  const [cart, setCart] = useState<{ ownerId: string | null; items: CartItem[] }>({
+    ownerId: null,
+    items: [],
+  });
+  const authorized = !authorizationLoading && role === "buyer" && Boolean(userId);
+  const cartMatchesUser = authorized && cart.ownerId === userId;
+  const items = cartMatchesUser ? cart.items : EMPTY_CART_ITEMS;
+  const hydrated = !authorizationLoading && (!authorized || cartMatchesUser);
 
   useEffect(() => {
-    // Hydrate after the first paint so SSR and client markup match.
+    if (authorizationLoading || !authorized || !userId) return;
+
     let active = true;
     void Promise.resolve().then(() => {
       if (!active) return;
-      setItems(readStoredItems());
-      setHydrated(true);
+      try {
+        window.localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        // The legacy shared cart is never restored for a signed-in user.
+      }
+      setCart({
+        ownerId: userId,
+        items: readStoredItems(storageKey(userId)),
+      });
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [authorizationLoading, authorized, userId]);
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || !authorized || !userId || cart.ownerId !== userId) return;
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      window.localStorage.setItem(storageKey(userId), JSON.stringify(cart.items));
     } catch {
       // Storage can be unavailable in private browsing; the cart still works in memory.
     }
-  }, [hydrated, items]);
+  }, [authorized, cart, hydrated, userId]);
 
   const value = useMemo<CartContextValue>(
     () => ({
@@ -81,17 +103,35 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       count: items.length,
       subtotal: items.reduce((sum, item) => sum + item.price, 0),
       hydrated,
+      authorized,
       hasItem: (id) => items.some((item) => item.id === id),
-      addItem: (item) =>
-        setItems((current) =>
-          current.some((existing) => existing.id === item.id) || current.length >= MAX_CART_ITEMS
-            ? current
-            : [...current, item],
-        ),
-      removeItem: (id) => setItems((current) => current.filter((item) => item.id !== id)),
-      clear: () => setItems([]),
+      addItem: (item) => {
+        if (!authorized || !hydrated || !userId) return;
+        setCart((current) => {
+          const currentItems = current.ownerId === userId ? current.items : [];
+          if (
+            currentItems.some((existing) => existing.id === item.id) ||
+            currentItems.length >= MAX_CART_ITEMS
+          ) {
+            return current;
+          }
+          return { ownerId: userId, items: [...currentItems, item] };
+        });
+      },
+      removeItem: (id) => {
+        if (!authorized || !hydrated || !userId) return;
+        setCart((current) =>
+          current.ownerId === userId
+            ? { ownerId: userId, items: current.items.filter((item) => item.id !== id) }
+            : current,
+        );
+      },
+      clear: () => {
+        if (!authorized || !hydrated || !userId) return;
+        setCart({ ownerId: userId, items: [] });
+      },
     }),
-    [hydrated, items],
+    [authorized, hydrated, items, userId],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

@@ -53,6 +53,7 @@ export interface ProductDetail extends ProductSummary {
   categoryName: string;
   reviews: ReviewSummary[];
   isOwned: boolean;
+  hasReviewed: boolean;
 }
 
 export interface ProductListResponse {

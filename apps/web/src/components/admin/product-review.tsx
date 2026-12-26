@@ -67,6 +67,13 @@ export function ProductReview() {
   }, [status]);
 
   async function decide(id: string, action: "approve" | "reject"): Promise<void> {
+    const reason = (reasons[id] ?? "").trim();
+
+    if (action === "reject" && (reason.length < 5 || reason.length > 1000)) {
+      setError("Enter a rejection reason between 5 and 1000 characters.");
+      return;
+    }
+
     setBusyId(id);
     setError(null);
     setNotice(null);
@@ -75,7 +82,7 @@ export function ProductReview() {
         await adminApi.approveProduct(id);
         setNotice("Product approved and published.");
       } else {
-        await adminApi.rejectProduct(id, reasons[id] ?? "");
+        await adminApi.rejectProduct(id, reason);
         setNotice("Product rejected with feedback for the seller.");
       }
       await load();
@@ -156,7 +163,9 @@ export function ProductReview() {
                         setReasons((current) => ({ ...current, [product.id]: event.target.value }))
                       }
                       placeholder="Reason (required to reject)"
+                      maxLength={1000}
                       minLength={5}
+                      aria-required="true"
                     />
                     <div className="flex shrink-0 gap-2">
                       <Button

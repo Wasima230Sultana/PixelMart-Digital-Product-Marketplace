@@ -11,7 +11,7 @@ import {
   ShieldCheck,
   ShoppingBag,
 } from "lucide-react";
-import type { ProductDetail } from "@pixelmart/shared";
+import type { ProductDetail, ReviewSummary } from "@pixelmart/shared";
 import { RecommendationsSection } from "@/components/ai/recommendations-section";
 import { formatUsd } from "@/lib/catalog";
 import { AddToCartButtonFull } from "@/components/cart/add-to-cart-button";
@@ -24,6 +24,7 @@ import { ErrorPanel } from "@/components/ui/state-panel";
 import { usePublicData } from "@/hooks/use-public-data";
 import { downloadPurchasedProduct, orderApi, redirectToStripeCheckout } from "@/lib/orders-api";
 import type { CartItem } from "@/lib/cart";
+import { ReviewForm } from "./review-form";
 
 export function ProductDetailView({ slug }: { slug: string }) {
   const { data, error, loading } = usePublicData<ProductDetail>(
@@ -31,6 +32,7 @@ export function ProductDetailView({ slug }: { slug: string }) {
   );
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [createdReview, setCreatedReview] = useState<ReviewSummary | null>(null);
 
   const cartItem = (product: ProductDetail): CartItem => ({
     id: product.id,
@@ -101,6 +103,14 @@ export function ProductDetailView({ slug }: { slug: string }) {
 
   if (!data) return null;
 
+  const reviewCount = data.reviewCount + (createdReview ? 1 : 0);
+  const averageRating = createdReview
+    ? Math.round(
+        ((data.averageRating * data.reviewCount + createdReview.rating) / reviewCount) * 10,
+      ) / 10
+    : data.averageRating;
+  const reviews = createdReview ? [createdReview, ...data.reviews] : data.reviews;
+
   return (
     <main className="mx-auto max-w-6xl px-4 py-10 sm:py-14">
       <nav className="mb-6 flex items-center gap-2 text-xs text-slate-500">
@@ -157,7 +167,7 @@ export function ProductDetailView({ slug }: { slug: string }) {
           </h1>
           <p className="mt-3 text-base leading-relaxed text-slate-300">{data.shortDescription}</p>
           <div className="mt-4 flex flex-wrap items-center gap-4">
-            <Rating value={data.averageRating} count={data.reviewCount} />
+            <Rating value={averageRating} count={reviewCount} />
             <span className="text-xs text-slate-500">{data.salesCount} purchases</span>
           </div>
           <div className="mt-5 flex flex-wrap gap-1.5">
@@ -250,15 +260,26 @@ export function ProductDetailView({ slug }: { slug: string }) {
 
       <section className="mt-14 border-t border-white/10 pt-10">
         <h2 className="text-xl font-semibold text-white">
-          Reviews <span className="text-base text-slate-500">({data.reviewCount})</span>
+          Reviews <span className="text-base text-slate-500">({reviewCount})</span>
         </h2>
-        {data.reviews.length === 0 ? (
+        <div className="mt-5">
+          {data.isOwned && !data.hasReviewed && !createdReview ? (
+            <ReviewForm productId={data.id} onCreated={setCreatedReview} />
+          ) : data.isOwned && (data.hasReviewed || createdReview) ? (
+            <Alert variant="success">Thanks for sharing your review.</Alert>
+          ) : (
+            <p className="text-sm text-slate-400">
+              Purchase this product to leave a verified review.
+            </p>
+          )}
+        </div>
+        {reviews.length === 0 ? (
           <p className="mt-4 rounded-xl border border-dashed border-white/10 px-5 py-8 text-center text-sm text-slate-400">
             No verified reviews yet. Buyers can review after a completed purchase.
           </p>
         ) : (
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            {data.reviews.map((review) => (
+            {reviews.map((review) => (
               <article key={review.id} className="rounded-xl border border-white/10 bg-ink-900 p-5">
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-medium text-white">

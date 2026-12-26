@@ -1,6 +1,7 @@
 import express, { type Express } from "express";
 import cors from "cors";
-import { createRequire } from "node:module";import { toNodeHandler } from "better-auth/node";
+import { createRequire } from "node:module";
+import { toNodeHandler } from "better-auth/node";
 import { corsOrigins, loadEnv } from "./config/env.js";
 import { getAuth } from "./auth/auth.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
@@ -13,6 +14,7 @@ import { localStorageRouter } from "./routes/local-storage.js";
 import { meRouter } from "./routes/me.js";
 import { ordersRouter } from "./routes/orders.js";
 import { publicRouter } from "./routes/public.js";
+import { reviewsRouter } from "./routes/reviews.js";
 import { sellerApplicationsRouter } from "./routes/seller-applications.js";
 import { sellerRouter } from "./routes/seller.js";
 
@@ -47,6 +49,7 @@ export function createApp(): Express {
   app.use("/api/seller", sellerRouter);
   app.use("/api/admin", adminRouter);
   app.use("/api/ai", aiRouter);
+  app.use("/api/reviews", reviewsRouter);
   app.use("/api", publicRouter);
 
   app.use("/api", notFoundHandler);

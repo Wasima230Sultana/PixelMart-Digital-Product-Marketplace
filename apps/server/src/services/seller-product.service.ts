@@ -163,14 +163,20 @@ export async function updateProduct(
 export async function submitProduct(sellerId: string, id: string): Promise<SellerProductView> {
   await requireRole(sellerId, "seller");
   const product = await ownedProduct(sellerId, id);
-  if (!product.isActive) throw conflict("Archived products cannot be submitted");
-  if (product.status === "pending_review") throw conflict("Product is already awaiting review");
-  if (product.status === "approved") throw conflict("Product is already live");
+  if (product.status === "pending_review") {
+    if (product.isActive) throw conflict("Product is already awaiting review");
+    await productsRepository.updateById(id, { isActive: true });
+    return getMyProduct(sellerId, id);
+  }
+  if (product.status === "approved" && product.isActive) {
+    throw conflict("Product is already live");
+  }
 
-  await productsRepository.updateById(id, { status: "pending_review" }, [
-    "rejectionReason",
-    "publishedAt",
-  ]);
+  await productsRepository.updateById(
+    id,
+    { status: "pending_review", isActive: true },
+    ["rejectionReason", "publishedAt"],
+  );
   return getMyProduct(sellerId, id);
 }
 

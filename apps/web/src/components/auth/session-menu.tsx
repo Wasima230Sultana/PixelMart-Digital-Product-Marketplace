@@ -5,7 +5,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, LogOut, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { logout, useSession } from "@/lib/auth-client";
+import {
+  logout,
+  PROFILE_UPDATED_EVENT,
+  useSession,
+  type ProfileUpdate,
+} from "@/lib/auth-client";
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from "@/components/ui/avatar";
 
 function initialsOf(label: string): string {
   return label
@@ -19,7 +29,25 @@ export function SessionMenu() {
   const router = useRouter();
   const { data: session, isPending } = useSession();
   const [open, setOpen] = useState(false);
+  const [profile, setProfile] = useState<
+    (ProfileUpdate & { userId: string }) | null
+  >(null);
   const container = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleProfileUpdated = (event: Event): void => {
+      if (!session?.user.id) return;
+
+      setProfile({
+        ...(event as CustomEvent<ProfileUpdate>).detail,
+        userId: session.user.id,
+      });
+    };
+
+    window.addEventListener(PROFILE_UPDATED_EVENT, handleProfileUpdated);
+    return () =>
+      window.removeEventListener(PROFILE_UPDATED_EVENT, handleProfileUpdated);
+  }, [session?.user.id]);
 
   useEffect(() => {
     if (!open) return;
@@ -56,7 +84,11 @@ export function SessionMenu() {
     );
   }
 
-  const label = session.user.name ?? session.user.email;
+  const activeProfile =
+    profile?.userId === session.user.id ? profile : undefined;
+  const label =
+    activeProfile?.displayName ?? session.user.name ?? session.user.email;
+  const image = activeProfile?.avatarUrl ?? session.user.image ?? undefined;
 
   return (
     <div className="relative" ref={container}>
@@ -67,9 +99,12 @@ export function SessionMenu() {
         aria-expanded={open}
         className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-sm text-slate-200 transition-colors hover:bg-white/10"
       >
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-brand-400 to-indigo-400 text-[10px] font-bold text-ink-950">
-          {initialsOf(label)}
-        </span>
+        <Avatar className="h-6 w-6 rounded-full bg-gradient-to-br from-brand-400 to-indigo-400 text-[10px] font-bold text-ink-950">
+          <AvatarImage src={image} alt={label} />
+          <AvatarFallback className="bg-transparent text-inherit">
+            {initialsOf(label)}
+          </AvatarFallback>
+        </Avatar>
         <span className="hidden max-w-32 truncate sm:inline">{label}</span>
         <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>

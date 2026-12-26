@@ -344,6 +344,95 @@ describe("categories, applications, seller products, uploads and moderation", ()
     expect(other.body.data.some((item: { id: string }) => item.id === id)).toBe(false);
   });
 
+  it("lets only paid buyers review once and updates the product rating", async () => {
+    const { id, slug } = await createSubmittedProduct();
+    await request(app)
+      .post(`/api/admin/products/${id}/approve`)
+      .set(auth(adminToken))
+      .expect(200);
+
+    const input = {
+      productId: id,
+      rating: 5,
+      title: "Great product",
+      body: "This product was useful and easy to customize.",
+    };
+
+    await request(app)
+      .post("/api/reviews")
+      .set(auth(buyerToken))
+      .send(input)
+      .expect(403);
+
+    const orderId = new ObjectId();
+    const now = new Date();
+    await db.collection("orders").insertOne({
+      _id: orderId,
+      orderNumber: `PM-REVIEW-${orderId.toHexString()}`,
+      buyerId: buyer.id,
+      items: [
+        {
+          productId: new ObjectId(id),
+          sellerId: sellerA.id,
+          title: "Dashboard Kit",
+          price: 2500,
+          currency: "USD",
+          fileName: "kit.zip",
+        },
+      ],
+      subtotal: 2500,
+      total: 2500,
+      currency: "USD",
+      status: "paid",
+      paymentProvider: "stripe",
+      purchaseKey: `${buyer.id.toHexString()}:${id}`,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const beforeReview = await request(app)
+      .get(`/api/products/${slug}`)
+      .set(auth(buyerToken))
+      .expect(200);
+    expect(beforeReview.body.data).toMatchObject({
+      isOwned: true,
+      hasReviewed: false,
+    });
+
+    const created = await request(app)
+      .post("/api/reviews")
+      .set(auth(buyerToken))
+      .send(input)
+      .expect(201);
+    expect(created.body.data).toMatchObject({
+      productId: id,
+      rating: 5,
+      title: "Great product",
+      buyerName: "Buyer One",
+    });
+
+    const product = await db.collection("products").findOne({ _id: new ObjectId(id) });
+    expect(product).toMatchObject({ averageRating: 5, reviewCount: 1 });
+
+    await request(app)
+      .post("/api/reviews")
+      .set(auth(buyerToken))
+      .send(input)
+      .expect(409);
+
+    const afterReview = await request(app)
+      .get(`/api/products/${slug}`)
+      .set(auth(buyerToken))
+      .expect(200);
+    expect(afterReview.body.data).toMatchObject({
+      isOwned: true,
+      hasReviewed: true,
+      averageRating: 5,
+      reviewCount: 1,
+    });
+    expect(afterReview.body.data.reviews[0].body).toBe(input.body);
+  });
+
   it("publishes only approved products, re-reviews edits, and records rejection reasons", async () => {
     const { id, slug } = await createSubmittedProduct();
 
@@ -401,10 +490,27 @@ describe("categories, applications, seller products, uploads and moderation", ()
         rejectionReason: "Description is still too vague",
       }),
     ).not.toBeNull();
+    const sellerProducts = await request(app)
+      .get("/api/dashboard/products?status=rejected")
+      .set(auth(sellerAToken))
+      .expect(200);
+    expect(
+      sellerProducts.body.data.items.find((product: { id: string }) => product.id === id)
+        ?.rejectionReason,
+    ).toBe("Description is still too vague");
     await request(app).get(`/api/products/${slug}`).expect(404);
 
     await request(app).delete(`/api/seller/products/${id}`).set(auth(sellerAToken)).expect(200);
     await request(app).get(`/api/products/${slug}`).expect(404);
+
+    const restored = await request(app)
+      .post(`/api/seller/products/${id}/submit`)
+      .set(auth(sellerAToken))
+      .expect(200);
+    expect(restored.body.data).toMatchObject({
+      status: "pending_review",
+      isActive: true,
+    });
   });
 
   it("keeps order item name and price snapshots after a product changes", async () => {

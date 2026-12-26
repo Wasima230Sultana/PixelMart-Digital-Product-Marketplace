@@ -1,24 +1,36 @@
+
 "use client";
 
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Loader2, ShieldCheck } from "lucide-react";
+
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { signIn, signUp } from "@/lib/auth-client";
+
+import {
+  notifyProfileUpdated,
+  signIn,
+  signUp,
+} from "@/lib/auth-client";
+import { apiUpload } from "@/lib/api";
+import { toast } from "sonner";
 import { AuthShell } from "./auth-shell";
 import { PasswordInput } from "./password-input";
 import { SocialAuth } from "./social-auth";
+import { PhotoField } from "./photo-field";
 
 type Mode = "login" | "register";
 
 export function AuthForm({ mode }: { mode: Mode }) {
   const router = useRouter();
+
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -27,17 +39,45 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
     setError(null);
     setLoading(true);
 
     try {
       const result = isRegister
-        ? await signUp.email({ name, email, password })
-        : await signIn.email({ email, password });
+        ? await signUp.email({
+            name,
+            email,
+            password,
+          })
+        : await signIn.email({
+            email,
+            password,
+          });
 
       if (result.error) {
         setError(result.error.message ?? "Authentication failed");
         return;
+      }
+
+      if (isRegister && photoFile) {
+        const formData = new FormData();
+        formData.append("image", photoFile);
+
+        try {
+          const uploaded = await apiUpload<{ avatarUrl: string }>(
+            "/api/me/avatar",
+            formData,
+          );
+          notifyProfileUpdated({
+            displayName: name,
+            avatarUrl: uploaded.avatarUrl,
+          });
+        } catch {
+          toast.error(
+            "Your account was created, but the photo could not be uploaded. You can add it from your account page.",
+          );
+        }
       }
 
       router.replace("/me");
@@ -57,10 +97,20 @@ export function AuthForm({ mode }: { mode: Mode }) {
           ? "Start as a buyer in seconds. Seller and admin roles are granted only after review."
           : "Sign in to manage your purchases, reviews and account."
       }
-      social={<SocialAuth label={isRegister ? "Sign up with Google" : "Sign in with Google"} />}
+      social={
+        <SocialAuth
+          label={
+            isRegister
+              ? "Sign up with Google"
+              : "Sign in with Google"
+          }
+        />
+      }
       footer={
         <p className="text-center text-sm text-slate-400">
-          {isRegister ? "Already have an account?" : "New to PixelMart?"}{" "}
+          {isRegister
+            ? "Already have an account?"
+            : "New to PixelMart?"}{" "}
           <Link
             href={isRegister ? "/login" : "/register"}
             className="font-medium text-brand-400 transition-colors hover:text-brand-300 hover:underline"
@@ -74,6 +124,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
         {isRegister && (
           <div className="space-y-2">
             <Label htmlFor="name">Full name</Label>
+
             <Input
               id="name"
               name="name"
@@ -90,6 +141,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
         <div className="space-y-2">
           <Label htmlFor="email">Email address</Label>
+
           <Input
             id="email"
             name="email"
@@ -103,15 +155,33 @@ export function AuthForm({ mode }: { mode: Mode }) {
           />
         </div>
 
+        {isRegister && (
+          <PhotoField
+            value=""
+            name={name}
+            disabled={loading}
+            deferUpload
+            onFileSelected={setPhotoFile}
+          />
+        )}
+
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <Label htmlFor="password">Password</Label>
-            {!isRegister && <span className="text-xs text-slate-500">Minimum 8 characters</span>}
+
+            {!isRegister && (
+              <span className="text-xs text-slate-500">
+                Minimum 8 characters
+              </span>
+            )}
           </div>
+
           <PasswordInput
             id="password"
             name="password"
-            autoComplete={isRegister ? "new-password" : "current-password"}
+            autoComplete={
+              isRegister ? "new-password" : "current-password"
+            }
             placeholder="••••••••"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
@@ -127,7 +197,11 @@ export function AuthForm({ mode }: { mode: Mode }) {
           </Alert>
         )}
 
-        <Button type="submit" className="w-full shadow-lg shadow-brand-500/20" disabled={loading}>
+        <Button
+          type="submit"
+          className="w-full shadow-lg shadow-brand-500/20"
+          disabled={loading}
+        >
           {loading ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />

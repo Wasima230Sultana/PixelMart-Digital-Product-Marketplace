@@ -1,33 +1,55 @@
-import { createApp } from "./app.js";
-import { getAuth } from "./auth/auth.js";
+
+import express, { type Express } from "express";
+import { createApp } from "./express-app.js";
 import { assertProductionConfig, loadEnv } from "./config/env.js";
 import { createIndexes } from "./db/collections.js";
 import { logger } from "./lib/logger.js";
-import { closeMongo, connectMongo } from "./lib/mongo.js";
+import { connectMongo } from "./lib/mongo.js";
 
-async function main(): Promise<void> {
+let appPromise: Promise<Express> | undefined;
+
+async function initializeApp(): Promise<Express> {
   const env = loadEnv();
-  if (env.NODE_ENV === "production") assertProductionConfig(env);
+
+  if (env.NODE_ENV === "production") {
+    assertProductionConfig(env);
+  }
+
   await connectMongo();
   await createIndexes();
-  getAuth(); // validates Better Auth configuration at startup
 
-  const app = createApp();
-  const server = app.listen(env.PORT, () => {
-    logger.info({ port: env.PORT }, "PixelMart API listening");
-  });
-
-  const shutdown = (signal: string): void => {
-    logger.info({ signal }, "shutting down");
-    server.close(() => {
-      void closeMongo().finally(() => process.exit(0));
-    });
-  };
-  process.on("SIGINT", () => shutdown("SIGINT"));
-  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  return createApp();
 }
 
-main().catch((error: unknown) => {
-  logger.fatal({ err: error }, "failed to start PixelMart API");
-  process.exit(1);
+function getInitializedApp(): Promise<Express> {
+  if (!appPromise) {
+    appPromise = initializeApp().catch((error: unknown) => {
+      appPromise = undefined;
+      throw error;
+    });
+  }
+
+  return appPromise;
+}
+
+const app = express();
+
+app.use(async (req, res, next) => {
+  try {
+    const initializedApp = await getInitializedApp();
+    initializedApp(req, res, next);
+  } catch (error) {
+    logger.error({ err: error }, "Vercel API initialization failed");
+
+    if (res.headersSent) {
+      next(error);
+      return;
+    }
+
+    res.status(500).json({
+      error: "Internal server error",
+    });
+  }
 });
+
+export default app;

@@ -8,12 +8,11 @@ import { usersRepository } from "../repositories/users.repository.js";
 import { getAuth } from "./auth.js";
 
 export interface AuthenticatedUser {
-  /** Better Auth user id — used only as a lookup key. */
   authUserId: string;
-  /** Application user id — the id used for all ownership checks. */
   userId: string;
   email: string;
   displayName: string;
+  avatarUrl?: string;
   role: Role;
   status: UserDocument["status"];
 }
@@ -125,6 +124,7 @@ export async function authenticate(req: Request): Promise<AuthenticatedUser> {
     userId,
     email: user.email,
     displayName: user.displayName,
+    avatarUrl: user.avatarUrl,
     role: user.role,
     status: user.status,
   };

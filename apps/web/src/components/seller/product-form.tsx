@@ -125,9 +125,9 @@ export function ProductForm({ productId }: { productId?: string }) {
           ...fields,
           ...(asset ? { digitalAsset: asset } : {}),
         };
-        const saved = await sellerProductApi.update(productId, patch);
-        setCurrentStatus(saved.status);
-        setNotice("Changes saved.");
+        await sellerProductApi.update(productId, patch);
+        router.push("/seller/products");
+        router.refresh();
       } else {
         if (!asset) throw new Error("Choose the digital file to sell.");
         const input: ProductInput = { ...fields, digitalAsset: asset };
