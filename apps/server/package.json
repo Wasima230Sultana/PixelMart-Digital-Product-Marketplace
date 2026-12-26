@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
 "scripts": {
-  "dev": "npm run build --workspace=@pixelmart/shared && tsx watch src/index.ts",
-  "start": "tsx src/index.ts",
+"dev": "npm run build --workspace=@pixelmart/shared && tsx watch src/dev.ts",
+"start": "tsx src/dev.ts",
   "build": "npm run build --workspace=@pixelmart/shared",
   "typecheck": "tsc --noEmit -p tsconfig.json",
   "test": "vitest run",
