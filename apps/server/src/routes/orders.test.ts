@@ -23,10 +23,12 @@ interface FakeSession {
 function fakeStripe() {
   let counter = 0;
   const sessions = new Map<string, FakeSession>();
+  const successUrls: string[] = [];
 
   const gateway: StripeGateway = {
     async createCheckoutSession(input) {
       counter += 1;
+      successUrls.push(input.successUrl);
       const id = `cs_test_${counter}`;
       sessions.set(id, {
         id,
@@ -47,6 +49,7 @@ function fakeStripe() {
 
   return {
     gateway,
+    successUrls,
     markPaid: (sessionId: string) => {
       const session = sessions.get(sessionId);
       if (!session) throw new Error("Missing session");
@@ -94,7 +97,9 @@ describe("buyer checkout, verified payment fulfillment and order ownership", () 
   const auth = (token: string): Record<string, string> => ({ Authorization: `Bearer ${token}` });
 
   beforeAll(async () => {
-    fixture = await createManagementFixture();
+    fixture = await createManagementFixture({
+      stripeSuccessUrl: "http://localhost:3000/checkout/success",
+    });
     app = fixture.app;
     db = fixture.db;
     // Import after the fixture sets env: `stripe.js` pulls in `logger.js`,
@@ -223,6 +228,9 @@ describe("buyer checkout, verified payment fulfillment and order ownership", () 
       .expect(200);
     const { orderId, sessionId, total, publishableKey, orderNumber } = checkout.body.data;
     expect(total).toBe(6500);
+    expect(stripe.successUrls[0]).toBe(
+      "http://localhost:3000/checkout/success?session_id={CHECKOUT_SESSION_ID}",
+    );
     expect(publishableKey).toMatch(/^pk_test_/);
     expect(orderNumber).toMatch(/^PM-\d{8}-[A-F0-9]{8}$/);
 
