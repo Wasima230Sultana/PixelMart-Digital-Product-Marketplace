@@ -1,7 +1,6 @@
 import express, { type Express } from "express";
 import cors from "cors";
-import helmet from "helmet";
-import { toNodeHandler } from "better-auth/node";
+import { createRequire } from "node:module";import { toNodeHandler } from "better-auth/node";
 import { corsOrigins, loadEnv } from "./config/env.js";
 import { getAuth } from "./auth/auth.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
@@ -16,6 +15,10 @@ import { ordersRouter } from "./routes/orders.js";
 import { publicRouter } from "./routes/public.js";
 import { sellerApplicationsRouter } from "./routes/seller-applications.js";
 import { sellerRouter } from "./routes/seller.js";
+
+const require = createRequire(import.meta.url);
+const helmet = require("helmet") as () => import("express").RequestHandler;
+
 
 export function createApp(): Express {
   const env = loadEnv();
