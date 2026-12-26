@@ -33,7 +33,7 @@ describe("public catalog API", () => {
     db = await mongo.connectMongo();
     const { createIndexes } = await import("../db/collections.js");
     await createIndexes();
-    const { createApp } = await import("../app.js");
+    const { createApp } = await import("../express-app.js");
     app = createApp();
 
     const now = new Date();

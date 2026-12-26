@@ -90,7 +90,7 @@ describe("authentication and RBAC security", () => {
     const { createIndexes } = await import("../db/collections.js");
     await createIndexes();
 
-    const { createApp } = await import("../app.js");
+    const { createApp } = await import("../express-app.js");
     app = createApp();
     server = app.listen(port, "127.0.0.1");
 

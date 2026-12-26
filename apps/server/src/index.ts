@@ -1,4 +1,4 @@
-import { createApp } from "./app.js";
+import { createApp } from "./express-app.js";
 import { getAuth } from "./auth/auth.js";
 import { assertProductionConfig, loadEnv } from "./config/env.js";
 import { createIndexes } from "./db/collections.js";

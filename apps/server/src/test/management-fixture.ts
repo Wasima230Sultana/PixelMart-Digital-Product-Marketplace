@@ -89,7 +89,7 @@ export async function createManagementFixture(
   const db = mongo.getDb();
   const { createIndexes } = await import("../db/collections.js");
   await createIndexes();
-  const { createApp } = await import("../app.js");
+  const { createApp } = await import("../express-app.js");
   const app = createApp();
   const server = app.listen(port, "127.0.0.1");
 

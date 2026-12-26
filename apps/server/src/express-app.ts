@@ -1,6 +1,7 @@
 import express, { type Express } from "express";
 import cors from "cors";
-import { createRequire } from "node:module";import { toNodeHandler } from "better-auth/node";
+import { createRequire } from "node:module";
+import { toNodeHandler } from "better-auth/node";
 import { corsOrigins, loadEnv } from "./config/env.js";
 import { getAuth } from "./auth/auth.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
