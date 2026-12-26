@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { verifyAdmin } from "../auth/verify.js";
-import { create, deactivate, list, update } from "../controllers/category.controller.js";
+import { activate, create, deactivate, list, update } from "../controllers/category.controller.js";
 import { approve, list as listProducts, reject } from "../controllers/moderation.controller.js";
 import { confirmPayment } from "../controllers/order.controller.js";
 import {
@@ -17,6 +17,7 @@ adminRouter.get("/categories", asyncRoute(list));
 adminRouter.post("/categories", asyncRoute(create));
 adminRouter.patch("/categories/:id", asyncRoute(update));
 adminRouter.delete("/categories/:id", asyncRoute(deactivate));
+adminRouter.post("/categories/:id/activate", asyncRoute(activate));
 
 adminRouter.get("/applications", asyncRoute(allApplications));
 adminRouter.post("/applications/:id/approve", asyncRoute(approveApplication));

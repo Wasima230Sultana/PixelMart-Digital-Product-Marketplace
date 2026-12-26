@@ -75,6 +75,8 @@ export const adminApi = {
     apiPatch<AdminCategoryView>(`/api/admin/categories/${encode(id)}`, patch),
   deactivateCategory: (id: string) =>
     apiDelete<{ id: string }>(`/api/admin/categories/${encode(id)}`),
+  activateCategory: (id: string) =>
+    apiPost<{ id: string }>(`/api/admin/categories/${encode(id)}/activate`),
 
   applications: (status?: ApplicationStatus) =>
     apiGet<AdminApplicationView[]>(`/api/admin/applications${queryString({ status })}`),

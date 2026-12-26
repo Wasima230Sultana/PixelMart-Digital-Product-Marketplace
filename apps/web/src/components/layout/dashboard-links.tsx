@@ -1,11 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRole } from "@/hooks/use-role";
+import type { Role } from "@pixelmart/shared";
 
 /** Role-aware shortcuts; the API remains the real authority. */
-export function DashboardLinks() {
-  const { role } = useRole();
+export function DashboardLinks({ role }: { role: Role | null }) {
   if (!role) return null;
 
   return (
