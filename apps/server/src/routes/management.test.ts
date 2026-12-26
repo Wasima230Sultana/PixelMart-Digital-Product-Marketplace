@@ -196,6 +196,28 @@ describe("categories, applications, seller products, uploads and moderation", ()
     expect(
       publicCategories.body.data.some((item: { slug: string }) => item.slug === "templates"),
     ).toBe(false);
+
+    const inactiveCategories = await request(app)
+      .get("/api/admin/categories")
+      .set(auth(adminToken))
+      .expect(200);
+    expect(
+      inactiveCategories.body.data.find((item: { id: string }) => item.id === id)?.isActive,
+    ).toBe(false);
+
+    await request(app)
+      .post(`/api/admin/categories/${id}/activate`)
+      .set(auth(sellerAToken))
+      .expect(403);
+    await request(app)
+      .post(`/api/admin/categories/${id}/activate`)
+      .set(auth(adminToken))
+      .expect(200);
+
+    const reactivatedCategories = await request(app).get("/api/categories").expect(200);
+    expect(
+      reactivatedCategories.body.data.some((item: { slug: string }) => item.slug === "templates"),
+    ).toBe(true);
   });
 
   it("submits once, resubmits on rejection, and promotes on approval", async () => {

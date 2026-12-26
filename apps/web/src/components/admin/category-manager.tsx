@@ -123,6 +123,21 @@ export function CategoryManager() {
     }
   }
 
+  async function activate(category: AdminCategoryView): Promise<void> {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await adminApi.activateCategory(category.id);
+      setNotice("Category activated and added back to public browsing.");
+      await load();
+    } catch (cause) {
+      setError(cause instanceof ApiError ? cause.message : "Could not activate the category.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-10">
       <PageIntro
@@ -243,6 +258,16 @@ export function CategoryManager() {
                           onClick={() => void deactivate(category)}
                         >
                           Deactivate
+                        </Button>
+                      )}
+                      {!category.isActive && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => void activate(category)}
+                        >
+                          Activate
                         </Button>
                       )}
                     </div>

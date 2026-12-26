@@ -118,3 +118,14 @@ export async function deactivateCategory(adminId: string, id: string): Promise<{
   await categoriesRepository.deactivate(id);
   return { id };
 }
+
+export async function activateCategory(adminId: string, id: string): Promise<{ id: string }> {
+  await requireRole(adminId, "admin");
+  const existing = await categoriesRepository.findById(id);
+  if (!existing) throw notFound("Category not found");
+  if (existing.parentId) {
+    await validateParent(existing.parentId.toHexString(), id);
+  }
+  await categoriesRepository.activate(id);
+  return { id };
+}

@@ -47,4 +47,12 @@ export const categoriesRepository = {
     );
     return result.modifiedCount === 1;
   },
+
+  async activate(id: string): Promise<boolean> {
+    const result = await collection("categories").updateOne(
+      { _id: toObjectId(id) },
+      { $set: { isActive: true, updatedAt: new Date() } },
+    );
+    return result.modifiedCount === 1;
+  },
 };

@@ -6,6 +6,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { GoogleIcon } from "@/components/ui/google-icon";
 import { clearAccessToken, signIn } from "@/lib/auth-client";
+import { safeRedirectPath } from "@/lib/safe-redirect";
 
 // Public flag only — no secret is exposed. Set to "false" to hide the provider.
 const GOOGLE_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_ENABLED !== "false";
@@ -22,9 +23,15 @@ function describeError(code: string | null): string {
 /**
  * One OAuth button shared by login and register. Better Auth handles the
  * redirect, creates the buyer record through the same database hook, and
- * returns to `/me` with a fresh httpOnly session cookie.
+ * returns to the requested in-app destination with a fresh httpOnly session cookie.
  */
-export function SocialAuth({ label = "Continue with Google" }: { label?: string }) {
+export function SocialAuth({
+  label = "Continue with Google",
+  mode,
+}: {
+  label?: string;
+  mode: "login" | "register";
+}) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,10 +51,14 @@ export function SocialAuth({ label = "Continue with Google" }: { label?: string 
 
     try {
       const origin = window.location.origin;
+      const next =
+        mode === "register"
+          ? "/me"
+          : safeRedirectPath(new URLSearchParams(window.location.search).get("next"));
       const result = await signIn.social({
         provider: "google",
-        callbackURL: `${origin}/me`,
-        errorCallbackURL: `${origin}${window.location.pathname}`,
+        callbackURL: `${origin}${next}`,
+        errorCallbackURL: `${origin}${window.location.pathname}${window.location.search}`,
       });
 
       if (result.error) {

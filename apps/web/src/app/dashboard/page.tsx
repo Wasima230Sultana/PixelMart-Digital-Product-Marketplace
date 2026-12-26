@@ -19,7 +19,7 @@ export default function DashboardIndexPage() {
           ? "/seller/dashboard"
           : role === "buyer"
             ? "/me/dashboard"
-            : "/login";
+          : "/login?next=%2Fdashboard";
     router.replace(destination);
   }, [loading, role, router]);
 

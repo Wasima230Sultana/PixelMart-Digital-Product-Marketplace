@@ -17,6 +17,7 @@ import {
   signUp,
 } from "@/lib/auth-client";
 import { apiUpload } from "@/lib/api";
+import { safeRedirectPath } from "@/lib/safe-redirect";
 import { toast } from "sonner";
 import { AuthShell } from "./auth-shell";
 import { PasswordInput } from "./password-input";
@@ -80,7 +81,10 @@ export function AuthForm({ mode }: { mode: Mode }) {
         }
       }
 
-      router.replace("/me");
+      const next = isRegister
+        ? "/me"
+        : safeRedirectPath(new URLSearchParams(window.location.search).get("next"));
+      router.replace(next);
       router.refresh();
     } catch {
       setError("The server is unavailable. Please try again.");
@@ -99,6 +103,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
       }
       social={
         <SocialAuth
+          mode={mode}
           label={
             isRegister
               ? "Sign up with Google"

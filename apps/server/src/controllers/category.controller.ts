@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { categoryCreateSchema, categoryUpdateSchema } from "@pixelmart/shared";
 import {
+  activateCategory,
   createCategory,
   deactivateCategory,
   listCategoriesForAdmin,
@@ -28,4 +29,9 @@ export async function update(req: Request, res: Response): Promise<void> {
 export async function deactivate(req: Request, res: Response): Promise<void> {
   const admin = currentUser(req);
   res.json({ data: await deactivateCategory(admin.userId, param(req, "id")) });
+}
+
+export async function activate(req: Request, res: Response): Promise<void> {
+  const admin = currentUser(req);
+  res.json({ data: await activateCategory(admin.userId, param(req, "id")) });
 }

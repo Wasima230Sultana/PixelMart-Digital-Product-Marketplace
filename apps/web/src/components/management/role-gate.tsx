@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import type { Role } from "@pixelmart/shared";
 import { Button } from "@/components/ui/button";
 import { ErrorPanel, LoadingPanel } from "@/components/ui/state-panel";
@@ -14,6 +15,7 @@ export function RoleGate({
   allow: readonly Role[];
   children: React.ReactNode;
 }) {
+  const pathname = usePathname();
   const { role, loading, signedIn } = useRole();
 
   if (loading) return <LoadingPanel label="Checking access…" />;
@@ -28,7 +30,7 @@ export function RoleGate({
         {!signedIn && (
           <div className="mt-4 flex justify-center gap-3">
             <Button asChild size="sm">
-              <Link href="/login">Log in</Link>
+              <Link href={`/login?next=${encodeURIComponent(pathname)}`}>Log in</Link>
             </Button>
             <Button asChild variant="outline" size="sm">
               <Link href="/register">Create account</Link>
