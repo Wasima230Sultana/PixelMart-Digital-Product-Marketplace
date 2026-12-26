@@ -2,8 +2,7 @@ import type { UploadTicket } from "@pixelmart/shared";
 import { loadEnv } from "../config/env.js";
 import { buildAssetKey } from "../lib/assets.js";
 import type { StorageSigner } from "../lib/r2.js";
-import { getStorage } from "../lib/storage.js";
-import { requireRole } from "./access.js";
+import { assertDigitalFileStorageEnabled, getStorage } from "../lib/storage.js";import { requireRole } from "./access.js";
 
 export interface UploadInput {
   fileName: string;
@@ -20,8 +19,9 @@ export async function issueUploadTicket(
   input: UploadInput,
   signer?: StorageSigner,
 ): Promise<UploadTicket> {
-  await requireRole(sellerId, "seller");
-  const storage = getStorage();
+ await requireRole(sellerId, "seller");
+assertDigitalFileStorageEnabled();
+const storage = getStorage();
   const activeSigner = signer ?? storage.signer;
   const expiresIn = loadEnv().SIGNED_URL_TTL_SECONDS;
   const fileKey = buildAssetKey(sellerId, input.fileName);

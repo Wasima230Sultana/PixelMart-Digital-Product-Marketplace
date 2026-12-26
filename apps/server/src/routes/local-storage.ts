@@ -18,10 +18,12 @@ export const localStorageRouter = express.Router();
 
 localStorageRouter.use((_req: Request, _res: Response, next: NextFunction): void => {
   const env = loadEnv();
-  if (env.STORAGE_PROVIDER === "r2") {
+
+  if (env.NODE_ENV === "production" || env.STORAGE_PROVIDER === "r2") {
     next(notFound("Storage endpoint not found"));
     return;
   }
+
   next();
 });
 

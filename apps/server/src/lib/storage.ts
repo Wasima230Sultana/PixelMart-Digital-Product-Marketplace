@@ -1,7 +1,7 @@
 import { loadEnv, publicApiUrl, requireEnv } from "../config/env.js";
 import { getR2Signer, type StorageContext, type StorageSigner } from "./r2.js";
 import { createStorageToken } from "./storage-token.js";
-
+import { notFound } from "./errors.js";
 export type StorageProviderName = "local" | "r2";
 
 export interface SelectedStorage {
@@ -51,7 +51,16 @@ function localSigner(): StorageSigner {
 }
 
 let cached: SelectedStorage | undefined;
-
+/**
+ * Vercel production does not provide persistent local file storage.
+ * Keep digital-file operations disabled until persistent private storage
+ * is configured.
+ */
+export function assertDigitalFileStorageEnabled(): void {
+  if (loadEnv().NODE_ENV === "production") {
+    throw notFound("Digital file storage is disabled in production");
+  }
+}
 /**
  * Private local disk is the default in every environment; R2 is opt-in via
  * `STORAGE_PROVIDER=r2`. Both keep digital files off any public path.

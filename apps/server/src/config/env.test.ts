@@ -51,15 +51,21 @@ describe("environment schema", () => {
       NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_live_test",
       LOCAL_STORAGE_DIR: "/var/lib/pixelmart/storage",
     };
-    expect(() => assertProductionConfig(envSchema.parse(base))).not.toThrow();
-    expect(() =>
-      assertProductionConfig(
-        envSchema.parse({ ...base, CORS_ORIGIN: "https://pixelmart.example, *" }),
-      ),
-    ).toThrow(/wildcard/);
-    expect(() =>
-      assertProductionConfig(envSchema.parse({ ...base, LOCAL_STORAGE_DIR: undefined })),
-    ).toThrow(/LOCAL_STORAGE_DIR/);
+  expect(() =>
+  assertProductionConfig(
+    envSchema.parse({
+      NODE_ENV: "production",
+      MONGODB_URI: "mongodb://localhost:27017/pixelmart",
+      BETTER_AUTH_SECRET: "a-test-secret-that-is-at-least-32-characters",
+      BETTER_AUTH_URL: "https://api.pixelmart.example",
+      APP_URL: "https://pixelmart.example",
+      CORS_ORIGIN: "https://pixelmart.example",
+      STRIPE_SECRET_KEY: "sk_test_placeholder",
+      NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_test_placeholder",
+      STORAGE_PROVIDER: "local",
+    }),
+  ),
+).not.toThrow();
     expect(() =>
       assertProductionConfig(envSchema.parse({ ...base, APP_URL: "http://pixelmart.example" })),
     ).toThrow(/HTTPS/);

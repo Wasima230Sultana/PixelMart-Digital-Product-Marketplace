@@ -40,11 +40,11 @@ export const envSchema = z.object({
   R2_ENDPOINT: z.string().optional(),
   SIGNED_URL_TTL_SECONDS: z.coerce.number().int().positive().default(300),
 
-  /**
-   * Private file storage. `local` writes to LOCAL_STORAGE_DIR outside the web
-   * app's public directory and works in every environment (including production
-   * with a persistent volume). `r2` is optional and only used if explicitly set.
-   */
+/**
+ * Private file storage. `local` is for development and testing.
+ * Digital-file operations are disabled in production until persistent
+ * private storage is configured. `r2` remains an optional provider.
+ */
   STORAGE_PROVIDER: z.enum(["local", "r2"]).default("local"),
   LOCAL_STORAGE_DIR: z.string().trim().min(1).optional(),
 
@@ -94,7 +94,6 @@ export function assertProductionConfig(env: Env = loadEnv()): void {
     "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY",
   ] as const;
   const missing: string[] = [...required.filter((key) => !env[key])];
-  if (env.STORAGE_PROVIDER === "local" && !env.LOCAL_STORAGE_DIR) missing.push("LOCAL_STORAGE_DIR");
   if (env.STORAGE_PROVIDER === "r2") {
     for (const key of ["R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET_NAME"] as const) {
       if (!env[key]) missing.push(key);

@@ -1,7 +1,6 @@
 import { loadEnv } from "../config/env.js";
 import { forbidden, notFound } from "../lib/errors.js";
-import { getStorage } from "../lib/storage.js";
-import { ordersRepository } from "../repositories/orders.repository.js";
+import { assertDigitalFileStorageEnabled, getStorage } from "../lib/storage.js";import { ordersRepository } from "../repositories/orders.repository.js";
 import { productsRepository } from "../repositories/products.repository.js";
 
 export interface DownloadTicket {
@@ -13,10 +12,13 @@ export interface DownloadTicket {
  * Entitlement comes only from a paid order — never from the current role.
  * The same check is repeated by the local download endpoint before streaming.
  */
+
 export async function issueDownloadTicket(
   buyerId: string,
   productId: string,
 ): Promise<DownloadTicket> {
+  assertDigitalFileStorageEnabled();
+
   const product = await productsRepository.findById(productId);
   if (!product || !product._id) throw notFound("Product not found");
   if (!(await ordersRepository.hasPaidOrder(buyerId, productId))) {
