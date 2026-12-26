@@ -130,11 +130,20 @@ export function getStripePublishableKey(): string {
   return requireEnv("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY");
 }
 
+function withCheckoutSessionId(successUrl: string): string {
+  const url = new URL(successUrl);
+  url.searchParams.set("session_id", "{CHECKOUT_SESSION_ID}");
+  return url
+    .toString()
+    .replace(/([?&]session_id=)%7BCHECKOUT_SESSION_ID%7D/i, "$1{CHECKOUT_SESSION_ID}");
+}
+
 export function paymentReturnUrls(): { successUrl: string; cancelUrl: string; failedUrl: string } {
   const env = loadEnv();
   return {
-    successUrl:
-      env.STRIPE_SUCCESS_URL ?? `${env.APP_URL}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
+    successUrl: withCheckoutSessionId(
+      env.STRIPE_SUCCESS_URL ?? `${env.APP_URL}/checkout/success`,
+    ),
     cancelUrl: env.STRIPE_CANCEL_URL ?? `${env.APP_URL}/checkout/cancel`,
     failedUrl: env.STRIPE_FAILED_URL ?? `${env.APP_URL}/checkout/failed`,
   };

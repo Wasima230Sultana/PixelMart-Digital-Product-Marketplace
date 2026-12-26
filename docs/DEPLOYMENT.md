@@ -91,7 +91,7 @@ Server (secrets; set in the host's secret store, never in the frontend):
 | `MONGODB_URI`, `MONGODB_DB`                                    | MongoDB connection and database name                                                                |
 | `BETTER_AUTH_SECRET`                                           | Random ≥32-byte secret shared with Better Auth                                                      |
 | `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`      | Stripe live keys (no `STRIPE_WEBHOOK_SECRET`)                                                       |
-| `STRIPE_SUCCESS_URL`, `STRIPE_CANCEL_URL`, `STRIPE_FAILED_URL` | Public return URLs on the web origin                                                                |
+| `STRIPE_SUCCESS_URL`, `STRIPE_CANCEL_URL`, `STRIPE_FAILED_URL` | Public return URLs on the web origin; the success URL must include Stripe's `{CHECKOUT_SESSION_ID}` placeholder |
 | `STORAGE_PROVIDER=local`, `LOCAL_STORAGE_DIR`                  | Persistent private volume path (required in production)                                             |
 | `SIGNED_URL_TTL_SECONDS`                                       | Signed download TTL (default `300`)                                                                 |
 | `GEMINI_API_KEY`, `GEMINI_MODEL`                               | Optional AI key; default model `gemini-3.5-flash-lite`                                              |

@@ -29,6 +29,7 @@ export interface FixtureOptions {
   storageProvider?: "local" | "r2";
   localDir?: string;
   publicApiUrl?: string;
+  stripeSuccessUrl?: string;
 }
 
 export interface ManagementFixture {
@@ -74,6 +75,7 @@ export async function createManagementFixture(
   process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY = "pk_test_pixelmart_unit_test";
   process.env.STRIPE_SECRET_KEY = "sk_test_pixelmart_unit_test";
   process.env.STRIPE_SUCCESS_URL =
+    options.stripeSuccessUrl ??
     "http://localhost:3000/checkout/success?session_id={CHECKOUT_SESSION_ID}";
   process.env.STRIPE_CANCEL_URL = "http://localhost:3000/checkout/cancel";
   process.env.STRIPE_FAILED_URL = "http://localhost:3000/checkout/failed";
