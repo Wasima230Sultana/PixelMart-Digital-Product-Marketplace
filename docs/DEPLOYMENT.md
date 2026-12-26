@@ -35,30 +35,45 @@ npm run seed:admin           # 6. create the first admin ONCE, manually
 - **AI:** Gemini called only from Express using `GEMINI_API_KEY`; optional (grounded catalog fallback when unset).
 - **Images:** Cloudinary is optional for public product/category images.
 
-> With local storage, **all API instances must share the same private volume** (e.g. NFS). Do not use separate local disks per instance. Run **one** API instance against the named volume in `docker-compose.yml` unless you configure shared storage.
+> With local storage, **all API instances must share the same private volume**. Run **one** API instance attached to that volume (Railway Volume or Render Persistent Disk) unless you configure shared network storage. Do **not** run the API as a Vercel serverless function with local storage — serverless filesystems are ephemeral.
 
-## Deploy the API with Docker Compose (local storage, no R2)
+## Deploy the API directly with Node.js (Railway / Render, local storage, no R2)
 
-`apps/server/Dockerfile` and `docker-compose.yml` at the repository root package the Express API with a **named persistent volume** mounted at `/data/pixelmart-storage` (outside the web app). The container runs as the non-root `node` user and exposes port `4000` with a `/health` check.
+The Express API runs directly with Node.js via `tsx` (`npm run start --workspace apps/server`), listens on the platform-provided `PORT`, creates MongoDB indexes on startup, and validates production configuration with `assertProductionConfig()`. No Docker image is needed.
+
+### Railway
+
+1. **New Project → Deploy from GitHub repo** and select this repository.
+2. **Settings → Build:**
+   - Root Directory: repository root (so npm workspaces resolve)
+   - Build Command: `npm ci`
+   - Start Command: `npm run start --workspace apps/server`
+3. **Volumes → Add Volume:** mount at `/data` and set `LOCAL_STORAGE_DIR=/data/pixelmart-storage` (outside `apps/web/public`). Railway injects `PORT` automatically.
+4. **Variables:** add the backend variables from the table below, including `NODE_ENV=production`, `STORAGE_PROVIDER=local`, `COOKIE_CROSS_SITE=true`, and `BETTER_AUTH_URL` / `PUBLIC_API_URL` = `https://<railway-domain>`.
+5. Generate a public HTTPS domain for the service.
+6. Run `npm run seed:admin` **once** with the same environment (Railway one-off job or a local shell targeting the same MongoDB).
+
+### Render
+
+1. **New → Web Service → Connect GitHub repository.**
+2. **Root Directory:** repository root; **Runtime:** Node; **Build Command:** `npm ci`; **Start Command:** `npm run start --workspace apps/server`.
+3. **Health Check Path:** `/health`. Render injects `PORT` automatically.
+4. **Persistent Disk:** attach a disk mounted at `/data` and set `LOCAL_STORAGE_DIR=/data/pixelmart-storage`.
+5. **Environment:** add the backend variables from the table below, with `BETTER_AUTH_URL` / `PUBLIC_API_URL` = `https://<render-onrender-domain>`.
+6. Run `npm run seed:admin` **once** with the same environment.
+
+### Frontend on Vercel
+
+Create a Vercel project with **Root Directory `apps/web`**, install command `npm install --prefix ../..`, build command `npm run build`, and `NEXT_PUBLIC_API_URL=https://<backend-domain>` set **before** building. `COOKIE_CROSS_SITE=true` on the backend is required because the frontend and API are on different domains.
+
+### Local production-style check
 
 ```bash
-# 1. Copy the example env and fill in real production values (see table below)
-cp .env.example .env
-
-# 2. Build and start the API container
-docker compose up -d --build
-
-# 3. Create the first admin once (uses ADMIN_* from .env)
-docker compose exec api npm run seed:admin
-
-# 4. Verify
-curl http://localhost:4000/health
-docker compose logs -f api
+cp .env.example .env      # fill in real values
+npm install
+npm run build
+LOCAL_STORAGE_DIR=.storage npm run start --workspace apps/server
 ```
-
-`docker-compose.yml` maps `.env` into the container, forces `STORAGE_PROVIDER=local` and `LOCAL_STORAGE_DIR=/data/pixelmart-storage`, and validates required secrets on startup via `assertProductionConfig()`. It sets `COOKIE_CROSS_SITE=true` by default because the Vercel frontend and API are on different domains. Put a TLS reverse proxy (Caddy/Nginx/Cloudflare Tunnel) in front of port 4000 and forward `Host`, `Origin`, `X-Forwarded-For`, `X-Forwarded-Proto`, and cookies.
-
-For the frontend, create a Vercel project with **Root Directory `apps/web`**, install command `npm install --prefix ../..`, build command `npm run build`, and `NEXT_PUBLIC_API_URL=https://api.your-domain.com` set **before** building. Do **not** create a Vercel serverless backend project with local storage — Vercel functions have no persistent writable disk.
 
 ## Production environment variables
 

@@ -14,7 +14,7 @@ One phase at a time (AGENTS.md rules 2–3). Each phase includes its backend sli
 | **7 — Dashboards & AI**                   | Real aggregations, Gemini recommendations + fallback                                                                                                        | No hardcoded stats; fallback verified                                |
 | **8 — UX polish**                         | Loading/empty/error/not-found, accessibility, responsive review, Framer Motion                                                                              | Manual QA checklist passed                                           |
 | **9 — Hardening**                         | CI, E2E, security review, performance pass, docs finalize                                                                                                   | CI green; E2E critical path passes                                   |
-| **10 — Deployment**                       | Docker, managed services, monitoring, smoke tests                                                                                                           | Production smoke test passed                                         |
+| **10 — Deployment**                       | Direct Node.js hosting (Railway/Render) with persistent local storage, managed MongoDB, monitoring, smoke tests                                             | Production smoke test passed                                         |
 
 ## Dependencies between features
 

@@ -79,15 +79,15 @@ Captured from the live production-mode stack (see [docs/DEPLOYMENT.md](docs/DEPL
 | Cart                                    | ![Cart](docs/screenshots/cart.png)                      |
 | Role-gated admin dashboard              | ![Dashboard gate](docs/screenshots/dashboard-gated.png) |
 
-## Docker deployment (local storage, no R2)
+## Direct Node.js deployment (Railway / Render, local storage, no R2)
 
 ```bash
-cp .env.example .env      # fill in real production values
-docker compose up -d --build
-docker compose exec api npm run seed:admin   # once on a fresh database
+npm ci
+npm run build
+LOCAL_STORAGE_DIR=.storage npm run start --workspace apps/server
 ```
 
-`apps/server/Dockerfile` runs the Express API as a non-root user with a named persistent volume at `/data/pixelmart-storage`; the frontend can be deployed separately to Vercel (`Root Directory: apps/web`). See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+On Railway or Render, deploy the API from the repository root with Build Command `npm ci` and Start Command `npm run start --workspace apps/server`, attach a persistent volume/disk and point `LOCAL_STORAGE_DIR` at it (e.g. `/data/pixelmart-storage`). Deploy the frontend separately to Vercel (`Root Directory: apps/web`, `NEXT_PUBLIC_API_URL=https://<backend-domain>`). See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Verification status
 
