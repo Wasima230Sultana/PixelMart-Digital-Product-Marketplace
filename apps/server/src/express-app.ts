@@ -36,6 +36,10 @@ export function createApp(): Express {
   );
   app.use(requestId);
 
+  app.get("/", (_req, res) => {
+    res.status(200).type("text/plain").send("Backend connected");
+  });
+
   // Better Auth and local uploads need the raw body, so mount before json().
   app.use("/api/auth", toNodeHandler(getAuth()));
   app.use("/api/storage", localStorageRouter);

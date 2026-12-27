@@ -1,6 +1,6 @@
 # API Documentation — PixelMart
 
-The browser uses the web origin's `/api` base URL; Next.js rewrites these requests to Express. For local direct API testing, use `http://localhost:4000/api`. Health check: `GET /health` (proxied through the web origin).
+The browser uses the web origin's `/api` base URL; Next.js rewrites these requests to Express. For local direct API testing, use `http://localhost:4000/api`. Open the API root (`GET /`) to confirm the backend is connected; the response is the plain-text message `Backend connected`. Health check: `GET /health` (proxied through the web origin).
 
 ## Conventions
 
@@ -15,6 +15,7 @@ Implemented endpoints (all protected endpoints re-read the live user from MongoD
 
 | Method | Endpoint                          | Access                    | Purpose                                                        |
 | ------ | --------------------------------- | ------------------------- | -------------------------------------------------------------- |
+| GET    | `/`                               | Public                    | Plain-text backend connection confirmation                     |
 | POST   | `/auth/sign-up/email`             | Public                    | Register (always creates buyer)                                |
 | POST   | `/auth/sign-in/email`             | Public                    | Log in                                                         |
 | POST   | `/auth/sign-in/social`            | Public                    | Start Google OAuth (`provider: google`)                        |
