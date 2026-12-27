@@ -6,6 +6,7 @@ import { Menu, X } from "lucide-react";
 import { SessionMenu } from "@/components/auth/session-menu";
 import { CartLink } from "@/components/layout/cart-link";
 import { DashboardLinks } from "@/components/layout/dashboard-links";
+import { ThemeSwitcher } from "@/components/layout/theme-switcher";
 import { useRole } from "@/hooks/use-role";
 import { useSession } from "@/lib/auth-client";
 
@@ -41,6 +42,7 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex shrink-0 items-center gap-3 text-sm text-slate-300 sm:gap-4">
+          <ThemeSwitcher className="hidden md:inline-flex" />
           <CartLink />
           <SessionMenu />
           <button
@@ -62,6 +64,9 @@ export function SiteHeader() {
         className={`${mobileOpen ? "block" : "hidden"} border-t border-white/10 bg-ink-950 px-4 py-3 md:hidden`}
       >
         <div className="mx-auto grid max-w-6xl grid-cols-2 gap-1.5">
+          <div className="col-span-2 px-3 py-2 md:hidden">
+            <ThemeSwitcher />
+          </div>
           <Link
             href="/products"
             onClick={() => setMobileOpen(false)}

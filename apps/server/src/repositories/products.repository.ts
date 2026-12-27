@@ -94,4 +94,75 @@ export const productsRepository = {
     ]);
     return result.matchedCount === 1;
   },
+
+  async updateVisibleReviewRating(
+    id: string,
+    previousRating: number,
+    nextRating: number,
+  ): Promise<boolean> {
+    const result = await collection("products").updateOne({ _id: toObjectId(id) }, [
+      {
+        $set: {
+          averageRating: {
+            $let: {
+              vars: {
+                count: { $ifNull: ["$reviewCount", 0] },
+                total: {
+                  $subtract: [
+                    {
+                      $multiply: [
+                        { $ifNull: ["$averageRating", 0] },
+                        { $ifNull: ["$reviewCount", 0] },
+                      ],
+                    },
+                    previousRating - nextRating,
+                  ],
+                },
+              },
+              in: {
+                $cond: [{ $gt: ["$$count", 0] }, { $divide: ["$$total", "$$count"] }, 0],
+              },
+            },
+          },
+          updatedAt: new Date(),
+        },
+      },
+    ]);
+    return result.matchedCount === 1;
+  },
+
+  async removeVisibleReviewRating(id: string, rating: number): Promise<boolean> {
+    const result = await collection("products").updateOne({ _id: toObjectId(id) }, [
+      {
+        $set: {
+          reviewCount: {
+            $max: [{ $subtract: [{ $ifNull: ["$reviewCount", 0] }, 1] }, 0],
+          },
+          averageRating: {
+            $let: {
+              vars: {
+                count: { $max: [{ $subtract: [{ $ifNull: ["$reviewCount", 0] }, 1] }, 0] },
+                total: {
+                  $subtract: [
+                    {
+                      $multiply: [
+                        { $ifNull: ["$averageRating", 0] },
+                        { $ifNull: ["$reviewCount", 0] },
+                      ],
+                    },
+                    rating,
+                  ],
+                },
+              },
+              in: {
+                $cond: [{ $gt: ["$$count", 0] }, { $divide: ["$$total", "$$count"] }, 0],
+              },
+            },
+          },
+          updatedAt: new Date(),
+        },
+      },
+    ]);
+    return result.matchedCount === 1;
+  },
 };

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import Link from "next/link";
 import type {
   DashboardOrderRow,
   DashboardProductRow,
@@ -69,6 +70,11 @@ const isOrder = (row: AnyRow): row is DashboardOrderRow => "orderNumber" in row;
 const isProduct = (row: AnyRow): row is DashboardProductRow => "price" in row;
 const isReview = (row: AnyRow): row is DashboardReviewRow => "rating" in row;
 
+function paymentLabel(status: DashboardOrderRow["status"]): string {
+  if (status === "pending_payment") return "Pending";
+  return status.charAt(0).toUpperCase() + status.slice(1);
+}
+
 function columnsFor(
   tab: DashboardTab,
   role: Role,
@@ -77,7 +83,20 @@ function columnsFor(
 ): TableColumn<AnyRow>[] {
   if (tab === "orders") {
     return [
-      { header: "Order", cell: (row) => (isOrder(row) ? row.orderNumber : "—") },
+      {
+        header: "Order ID",
+        cell: (row) =>
+          isOrder(row) ? (
+            <Link
+              href={`/orders#${encodeURIComponent(row.id)}`}
+              className="text-brand-300 hover:underline"
+            >
+              {row.orderNumber}
+            </Link>
+          ) : (
+            "—"
+          ),
+      },
       ...(role !== "buyer"
         ? [
             {
@@ -87,10 +106,24 @@ function columnsFor(
           ]
         : []),
       {
-        header: "Status",
+        header: "Order status",
         cell: (row) => (isOrder(row) ? <StatusBadge status={row.status} /> : "—"),
       },
-      { header: "Items", cell: (row) => (isOrder(row) ? row.itemCount : "—") },
+      {
+        header: "Payment status",
+        cell: (row) => (isOrder(row) ? paymentLabel(row.status) : "—"),
+      },
+      {
+        header: "Purchased products",
+        cell: (row) =>
+          isOrder(row) ? (
+            <span className="line-clamp-2">
+              {row.products.join(", ") || `${row.itemCount} item(s)`}
+            </span>
+          ) : (
+            "—"
+          ),
+      },
       {
         header: "Total",
         align: "right" as const,
@@ -128,7 +161,7 @@ function columnsFor(
                     disabled={confirmingId === row.id}
                     onClick={() => onConfirmPayment(row.id)}
                   >
-                    {confirmingId === row.id ? "Confirming…" : "Confirm payment"}
+                    {confirmingId === row.id ? "Verifying…" : "Verify payment"}
                   </Button>
                 ) : (
                   "—"
@@ -197,7 +230,22 @@ function columnsFor(
     return [
       {
         header: "Product",
-        cell: (row) => (isReview(row) ? row.productTitle : "—"),
+        cell: (row) =>
+          isReview(row) && row.productSlug ? (
+            <Link
+              href={`/products/${encodeURIComponent(row.productSlug)}#reviews`}
+              className="text-brand-300 hover:underline"
+            >
+              {row.productTitle}
+              {role === "buyer" && (
+                <span className="mt-1 block text-xs text-slate-400">Manage review</span>
+              )}
+            </Link>
+          ) : isReview(row) ? (
+            row.productTitle
+          ) : (
+            "—"
+          ),
       },
       { header: "Buyer", cell: (row) => (isReview(row) ? row.buyerName : "—") },
       {

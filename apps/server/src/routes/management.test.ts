@@ -300,7 +300,7 @@ describe("categories, applications, seller products, uploads and moderation", ()
       .expect(200);
     expect(ticket.body.data.fileKey).toContain(`sellers/${sellerA.id.toHexString()}/`);
     expect(ticket.body.data.method).toBe("PUT");
-    expect(typeof ticket.body.data.uploadUrl).toBe("string");
+    expect(ticket.body.data.uploadUrl).toBeNull();
 
     await request(app)
       .post("/api/seller/uploads/sign")

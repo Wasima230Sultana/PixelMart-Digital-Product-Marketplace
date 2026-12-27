@@ -10,11 +10,8 @@ export default async function AdminDashboardPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  return (
-    <DashboardView
-      role="admin"
-      pathname="/admin/dashboard"
-      initial={parseDashboardFilters(params, ["orders", "products", "reviews", "users"])}
-    />
-  );
+  const initial = parseDashboardFilters(params, ["orders", "products", "reviews", "users"]);
+  if (params.range === undefined) initial.range = "12m";
+
+  return <DashboardView role="admin" pathname="/admin/dashboard" initial={initial} />;
 }

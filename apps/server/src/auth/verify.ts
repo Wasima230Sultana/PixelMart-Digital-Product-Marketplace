@@ -13,6 +13,8 @@ export interface AuthenticatedUser {
   email: string;
   displayName: string;
   avatarUrl?: string;
+  phone?: string;
+  bio?: string;
   role: Role;
   status: UserDocument["status"];
 }
@@ -125,6 +127,8 @@ export async function authenticate(req: Request): Promise<AuthenticatedUser> {
     email: user.email,
     displayName: user.displayName,
     avatarUrl: user.avatarUrl,
+    phone: user.phone,
+    bio: user.bio,
     role: user.role,
     status: user.status,
   };

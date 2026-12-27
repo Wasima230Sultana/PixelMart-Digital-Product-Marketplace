@@ -44,6 +44,8 @@ export const updateMeSchema = z
   .object({
     displayName: z.string().trim().min(1).max(80).optional(),
     avatarUrl: z.string().url().max(500).optional(),
+    phone: z.string().trim().max(30).optional(),
+    bio: z.string().trim().max(500).optional(),
   })
   .strict();
 
@@ -143,7 +145,8 @@ export const reviewUpdateSchema = z
     title: z.string().trim().max(120).optional(),
     body: z.string().trim().min(10).max(5000).optional(),
   })
-  .strict();
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, "At least one review field is required");
 
 export const paginationSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),

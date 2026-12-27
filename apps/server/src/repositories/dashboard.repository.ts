@@ -7,6 +7,7 @@ import {
   type CategoryRevenuePoint,
   type DashboardRange,
   type PaginatedTable,
+  type ProductCategoryPoint,
   type RatingPoint,
   type ReviewStats,
   type StatusPoint,
@@ -235,15 +236,62 @@ export async function userSeries(range: DashboardRange): Promise<{
   };
 }
 
+export async function userRoleCounts(): Promise<{ buyers: number; sellers: number }> {
+  const [counts] = await runUsers([
+    {
+      $group: {
+        _id: null,
+        buyers: { $sum: { $cond: [{ $eq: ["$role", "buyer"] }, 1, 0] } },
+        sellers: { $sum: { $cond: [{ $eq: ["$role", "seller"] }, 1, 0] } },
+      },
+    },
+  ]);
+  return { buyers: Number(counts?.buyers ?? 0), sellers: Number(counts?.sellers ?? 0) };
+}
+
+export async function totalProductCount(): Promise<number> {
+  const [result] = await runProducts([{ $count: "value" }]);
+  return Number(result?.value ?? 0);
+}
+
+export async function totalOrderCount(): Promise<number> {
+  const [result] = await runOrders([{ $count: "value" }]);
+  return Number(result?.value ?? 0);
+}
+
+export async function productCategoryDistribution(): Promise<ProductCategoryPoint[]> {
+  const rows = await runProducts([
+    {
+      $lookup: {
+        from: "categories",
+        localField: "categoryId",
+        foreignField: "_id",
+        as: "category",
+      },
+    },
+    { $unwind: { path: "$category", preserveNullAndEmptyArrays: true } },
+    {
+      $group: {
+        _id: { $ifNull: ["$category.name", "Uncategorized"] },
+        products: { $sum: 1 },
+      },
+    },
+    { $project: { _id: 0, name: "$_id", products: 1 } },
+    { $sort: { products: -1, name: 1 } },
+  ]);
+  return rows as unknown as ProductCategoryPoint[];
+}
+
 export async function topProducts(
   range: DashboardRange,
   scope: DashboardScope = {},
   limit = 5,
+  ranking: "revenue" | "units" = "revenue",
 ): Promise<TopProductPoint[]> {
   const rows = await runOrders([
     ...paidItemStages(rangeStart(range), scope),
     { $group: { _id: "$items.productId", revenue: { $sum: "$items.price" }, units: { $sum: 1 } } },
-    { $sort: { revenue: -1, units: -1 } },
+    { $sort: ranking === "units" ? { units: -1, revenue: -1 } : { revenue: -1, units: -1 } },
     { $limit: limit },
     {
       $lookup: {

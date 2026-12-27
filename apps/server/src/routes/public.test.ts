@@ -52,6 +52,7 @@ describe("public catalog API", () => {
         authUserId: "seller-auth-id",
         email: "seller@example.com",
         displayName: "Grace Hopper",
+        avatarUrl: "https://images.example.test/grace.jpg",
         role: "seller",
         status: "active",
         sellerProfile: { storeName: "Grace Studio", contactEmail: "seller@example.com" },
@@ -172,10 +173,32 @@ describe("public catalog API", () => {
     expect(invalid.body.error.code).toBe(ERROR_CODES.VALIDATION_ERROR);
   });
 
-  it("returns featured and trending products from real data", async () => {
-    const response = await request(app).get("/api/products/highlights").expect(200);
-    expect(response.body.data.featured[0].slug).toBe("dashboard-kit");
-    expect(response.body.data.trending[0].slug).toBe("dashboard-kit");
+  it("limits featured products and ranks trending by paid sales", async () => {
+    const original = await db.collection("products").findOne({ _id: productId });
+    expect(original).not.toBeNull();
+    const extraIds = Array.from({ length: 7 }, () => new ObjectId());
+    await db.collection("products").insertMany(
+      extraIds.map((id, index) => ({
+        ...original!,
+        _id: id,
+        slug: `featured-limit-${index}`,
+        salesCount: index === 0 ? 25 : index === 6 ? 0 : original!.salesCount,
+        createdAt: new Date(original!.createdAt.getTime() - (index + 1) * 1000),
+      })),
+    );
+    try {
+      const response = await request(app).get("/api/products/highlights").expect(200);
+      expect(response.body.data.featured).toHaveLength(6);
+      expect(response.body.data.featured[0].slug).toBe("dashboard-kit");
+      expect(response.body.data.trending[0].slug).toBe("featured-limit-0");
+      expect(
+        response.body.data.trending.every(
+          (product: { salesCount: number }) => product.salesCount > 0,
+        ),
+      ).toBe(true);
+    } finally {
+      await db.collection("products").deleteMany({ _id: { $in: extraIds } });
+    }
   });
 
   it("returns public product detail with seller, category and reviews", async () => {
@@ -209,6 +232,8 @@ describe("public catalog API", () => {
     const creators = await request(app).get("/api/creators").expect(200);
     expect(creators.body.data[0]).toMatchObject({
       storeName: "Grace Studio",
+      name: "Grace Hopper",
+      avatarUrl: "https://images.example.test/grace.jpg",
       productCount: 1,
       averageRating: 4.8,
     });

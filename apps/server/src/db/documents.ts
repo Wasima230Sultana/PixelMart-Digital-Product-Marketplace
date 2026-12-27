@@ -21,6 +21,8 @@ export interface UserDocument {
   email: string;
   displayName: string;
   avatarUrl?: string;
+  phone?: string;
+  bio?: string;
   role: Role;
   status: UserStatus;
   sellerProfile?: SellerProfile;
@@ -91,6 +93,7 @@ export interface SellerApplicationDocument {
 
 export interface OrderItem {
   productId: ObjectId;
+  slug?: string;
   sellerId: ObjectId;
   title: string;
   price: number;
@@ -110,7 +113,7 @@ export interface OrderDocument {
   paymentProvider: "stripe";
   paymentIntentId?: string;
   checkoutSessionId?: string;
-  /** Set when an admin manually confirms a pending payment. */
+  /** Admin who initiated the Stripe-verified payment confirmation, if applicable. */
   adminConfirmedBy?: string;
   /** One key per item (`buyerId:productId`); array for multi-item carts. */
   purchaseKey: string | string[];

@@ -31,7 +31,7 @@ export async function get(req: Request, res: Response): Promise<void> {
   res.json({ data: await getMyOrder(user.userId, param(req, "id")) });
 }
 
-/** Admin-only manual payment confirmation — mounted behind verifyAdmin. */
+/** Admin-triggered payment verification — Stripe remains the source of truth. */
 export async function confirmPayment(req: Request, res: Response): Promise<void> {
   const user = currentUser(req);
   res.json({ data: await confirmPaymentByAdmin(param(req, "id"), user.userId) });

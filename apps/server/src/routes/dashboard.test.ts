@@ -370,11 +370,15 @@ describe("role-scoped dashboards backed by MongoDB aggregations", () => {
       const data = res.body.data as AdminDashboard;
       expect(data.role).toBe("admin");
       expect(data.range).toBe("30d");
-      expect(data.stats.find((s) => s.label === "Total sales")?.value).toBe(5000);
+      expect(data.stats.find((s) => s.label === "Verified gross revenue")?.value).toBe(5000);
       expect(data.stats.find((s) => s.label === "Commission earned")?.value).toBe(500);
       expect(data.stats.find((s) => s.label === "Seller earnings")?.value).toBe(4500);
-      expect(data.stats.find((s) => s.label === "Orders")?.value).toBe(4);
+      expect(data.stats.find((s) => s.label === "Total orders")?.value).toBe(5);
       expect(data.stats.find((s) => s.label === "Total users")?.value).toBe(6);
+      expect(data.stats.find((s) => s.label === "Total sellers")?.value).toBe(2);
+      expect(data.stats.find((s) => s.label === "Total buyers")?.value).toBe(3);
+      expect(data.stats.find((s) => s.label === "Total products")?.value).toBe(4);
+      expect(data.stats.find((s) => s.label === "Pending approvals")?.value).toBe(2);
       expect(data.pendingCounts).toEqual({ applications: 1, products: 1 });
       expect(data.charts.orderStatus).toEqual(
         expect.arrayContaining([
@@ -386,6 +390,10 @@ describe("role-scoped dashboards backed by MongoDB aggregations", () => {
       expect(data.charts.categoryRevenue).toEqual([
         { name: "Templates", revenue: 3000, units: 1 },
         { name: "Design", revenue: 2000, units: 2 },
+      ]);
+      expect(data.productCategoryDistribution).toEqual([
+        { name: "Templates", products: 3 },
+        { name: "Design", products: 1 },
       ]);
       // Distribution is computed from visible reviews only.
       expect(data.charts.ratingDistribution).toEqual([
@@ -404,9 +412,9 @@ describe("role-scoped dashboards backed by MongoDB aggregations", () => {
     it("recomputes totals from aggregated data for a wider range", async () => {
       const res = await get("/api/dashboard/overview?range=90d", adminToken);
       const data = res.body.data as AdminDashboard;
-      expect(data.stats.find((s) => s.label === "Total sales")?.value).toBe(8000);
+      expect(data.stats.find((s) => s.label === "Verified gross revenue")?.value).toBe(8000);
       expect(data.stats.find((s) => s.label === "Commission earned")?.value).toBe(800);
-      expect(data.stats.find((s) => s.label === "Orders")?.value).toBe(5);
+      expect(data.stats.find((s) => s.label === "Total orders")?.value).toBe(5);
     });
 
     it("paginates and filters orders, products, reviews and users", async () => {
@@ -472,7 +480,7 @@ describe("role-scoped dashboards backed by MongoDB aggregations", () => {
       expect(data.stats.find((s) => s.label === "Platform commission")?.value).toBe(200);
       expect(data.stats.find((s) => s.label === "Net earnings")?.value).toBe(1800);
       expect(data.stats.find((s) => s.label === "Orders")?.value).toBe(3);
-      expect(data.stats.find((s) => s.label === "Visible reviews")?.value).toBe(2);
+      expect(data.stats.find((s) => s.label === "Average product rating")?.value).toBe(4.5);
       expect(data.productStatus).toEqual(
         expect.arrayContaining([
           { status: "approved", count: 1 },
@@ -517,6 +525,57 @@ describe("role-scoped dashboards backed by MongoDB aggregations", () => {
       expect(sellerBReviews.body.data.total).toBe(1);
       expect(sellerBReviews.body.data.items[0].status).toBe("hidden");
     });
+
+    it("ranks seller best sellers by paid units instead of gross revenue", async () => {
+      const bestSellerId = new ObjectId();
+      const existingProduct = await db.collection("products").findOne({ _id: pADraft });
+      if (!existingProduct) throw new Error("Expected seeded seller product");
+
+      await db.collection("products").insertOne({
+        ...existingProduct,
+        _id: bestSellerId,
+        title: "Units-first product",
+        slug: "units-first-product",
+        price: 200,
+        status: "approved",
+      });
+
+      for (let index = 0; index < 3; index += 1) {
+        const buyerId = new ObjectId();
+        const now = new Date();
+        await db.collection("orders").insertOne({
+          orderNumber: `PM-UNIT-${index}`,
+          buyerId,
+          items: [
+            {
+              productId: bestSellerId,
+              sellerId: sellerA.id,
+              title: "Units-first product",
+              price: 200,
+              currency: "USD",
+              fileName: "asset.zip",
+            },
+          ],
+          subtotal: 200,
+          total: 200,
+          currency: "USD",
+          status: "paid",
+          paymentProvider: "stripe",
+          purchaseKey: `${buyerId}:${bestSellerId}`,
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
+
+      const res = await get("/api/dashboard/overview?range=30d", sellerAToken);
+      expect(res.status).toBe(200);
+      const data = res.body.data as SellerDashboard;
+      expect(data.topProducts[0]).toMatchObject({
+        title: "Units-first product",
+        units: 3,
+        revenue: 600,
+      });
+    });
   });
 
   describe("buyer overview and ownership", () => {
@@ -549,6 +608,11 @@ describe("role-scoped dashboards backed by MongoDB aggregations", () => {
         ordersA.body.data.items.map((o: { orderNumber: string }) => o.orderNumber).sort(),
       ).toEqual(["PM-1001", "PM-1004"]);
       expect(ordersA.body.data.items[0].commission).toBeUndefined();
+      expect(
+        ordersA.body.data.items.find(
+          (order: { orderNumber: string }) => order.orderNumber === "PM-1001",
+        ).products,
+      ).toEqual(expect.arrayContaining(["Palette Kit", "Landing Template"]));
 
       const ordersB = await get("/api/dashboard/orders", buyerBToken);
       expect(ordersB.body.data.total).toBe(3);
@@ -561,6 +625,10 @@ describe("role-scoped dashboards backed by MongoDB aggregations", () => {
       expect(
         reviewsA.body.data.items.every((r: { buyerName: string }) => r.buyerName === "Alice"),
       ).toBe(true);
+      expect(reviewsA.body.data.items[0]).toMatchObject({
+        productId: pA1.toHexString(),
+        productSlug: "palette-kit",
+      });
     });
   });
 });

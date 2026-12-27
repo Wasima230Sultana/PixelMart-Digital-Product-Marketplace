@@ -1,8 +1,6 @@
 import type { UploadTicket } from "@pixelmart/shared";
-import { loadEnv } from "../config/env.js";
 import { buildAssetKey } from "../lib/assets.js";
-import type { StorageSigner } from "../lib/r2.js";
-import { assertDigitalFileStorageEnabled, getStorage } from "../lib/storage.js";import { requireRole } from "./access.js";
+import { requireRole } from "./access.js";
 
 export interface UploadInput {
   fileName: string;
@@ -11,23 +9,14 @@ export interface UploadInput {
 }
 
 /**
- * The browser asks for a short-lived, seller-scoped PUT URL. It never sends a
- * storage key of its own, and the bucket stays private.
+ * File storage is currently disabled. Keep the existing product asset contract
+ * by issuing a seller-scoped metadata key, but return no upload destination.
  */
 export async function issueUploadTicket(
   sellerId: string,
   input: UploadInput,
-  signer?: StorageSigner,
 ): Promise<UploadTicket> {
- await requireRole(sellerId, "seller");
-assertDigitalFileStorageEnabled();
-const storage = getStorage();
-  const activeSigner = signer ?? storage.signer;
-  const expiresIn = loadEnv().SIGNED_URL_TTL_SECONDS;
+  await requireRole(sellerId, "seller");
   const fileKey = buildAssetKey(sellerId, input.fileName);
-  const uploadUrl = await activeSigner.signPut(fileKey, input.mimeType, expiresIn, {
-    sellerId,
-    sizeBytes: input.sizeBytes,
-  });
-  return { fileKey, uploadUrl, method: "PUT", expiresIn };
+  return { fileKey, uploadUrl: null, method: "PUT", expiresIn: 0 };
 }

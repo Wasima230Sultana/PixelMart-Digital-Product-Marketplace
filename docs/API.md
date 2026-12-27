@@ -23,7 +23,7 @@ Implemented endpoints (all protected endpoints re-read the live user from MongoD
 | GET    | `/auth/jwks`                      | Public                    | Public keys for JWT verification                               |
 | GET    | `/auth/token`                     | Authenticated (cookie)    | Exchange session cookie for a JWT                              |
 | GET    | `/me`                             | Authenticated             | Current profile, role, status                                  |
-| PATCH  | `/me`                             | Authenticated             | Update display name / avatar only                              |
+| PATCH  | `/me`                             | Authenticated             | Update display name, avatar, phone and bio                     |
 | GET    | `/me/owned-products`              | Buyer                     | Ids of paid products (Buy Now gating)                          |
 | GET    | `/products`                       | Public (+ optional buyer) | Search/filter/sort/paginate                                    |
 | GET    | `/products/highlights`            | Public                    | Featured + trending products                                   |
@@ -31,6 +31,9 @@ Implemented endpoints (all protected endpoints re-read the live user from MongoD
 | GET    | `/categories`                     | Public                    | Active categories with product counts                          |
 | GET    | `/creators`                       | Public                    | Featured active sellers                                        |
 | GET    | `/reviews`                        | Public                    | Recent visible reviews                                         |
+| POST   | `/reviews`                        | Buyer                     | Create one verified review for a paid product                  |
+| PATCH  | `/reviews/:id`                    | Buyer, **owner**          | Update own review                                              |
+| DELETE | `/reviews/:id`                    | Buyer, **owner**          | Delete own review                                              |
 | POST   | `/seller-applications`            | Buyer                     | Submit or resubmit an application                              |
 | GET    | `/seller-applications/me`         | Buyer                     | Own application (`null` when none)                             |
 | GET    | `/admin/applications`             | Admin                     | List applications (`?status=pending\|approved\|rejected`)      |
@@ -57,7 +60,7 @@ Implemented endpoints (all protected endpoints re-read the live user from MongoD
 | POST   | `/admin/products/:id/reject`      | Admin                     | `pending_review` → `rejected` (reason required)                |
 | GET    | `/health`                         | Public                    | Liveness                                                       |
 
-Planned for later phases (not implemented yet): `/seller/orders`, `/reviews` mutations.
+Planned for later phases (not implemented yet): `/seller/orders`.
 
 ## Query contract: `GET /products`
 
@@ -92,9 +95,15 @@ Auth-specific errors: `401 UNAUTHORIZED`, `401 INVALID_TOKEN`, `401 TOKEN_EXPIRE
 
 `GET /products` accepts the `productQuerySchema` fields: `q` (title/short description/tags), `category` (slug), `minPrice`, `maxPrice` (integer cents), `minRating` (1–5), `fileType` (`zip`/`pdf`/`epub`/`text`/`other`, mapped to `digitalAsset.mimeType`), `tags` (csv), `sort` (`price_asc`, `price_desc`, `newest`, `rating`, `bestseller`), `page`, `limit`. Filters can be combined; all sorting, counting and pagination happen in MongoDB using the compound public indexes. It returns `{ items, total, page, limit, totalPages }`. Only `approved` + `isActive` products from `active` sellers are visible; drafts, rejected products and products of suspended sellers are indistinguishable from missing ones. The explore page mirrors every filter in the URL, so a refresh keeps the same results.
 
-`GET /products/:slug` returns a public DTO with seller/category names and visible reviews. When a buyer session cookie is present it also sets `isOwned` from paid orders — it never accepts a user id from the client. `GET /products/highlights` powers the homepage carousel sections, `GET /creators` lists approved sellers with derived product counts/ratings, and `GET /reviews` lists the newest verified reviews.
+`GET /products/:slug` returns a public DTO with seller/category names and verified visible reviews. When a buyer session cookie is present it also sets `isOwned` from paid orders and includes that buyer's `myReview` when present — it never accepts a user id from the client. `GET /products/highlights` powers the homepage carousel sections, `GET /creators` lists approved sellers with derived product counts/ratings, and `GET /reviews` lists the newest verified reviews.
 
 All public DTOs (`packages/shared/src/catalog.ts`) omit internal ids, emails and file keys.
+
+`GET /orders/me` and `GET /orders/:id` return only the authenticated user's own order data. Order details include item snapshots, payment provider and a transaction reference when one exists; transaction references are not payment secrets.
+
+## Product reviews (implemented)
+
+Only an active buyer with a paid order containing the product can create one review for that product. Public review feeds include a review only while its linked order is paid and the order's buyer and product match the review. Buyers can update or delete only their own reviews; seller and admin accounts cannot submit reviews. Product rating totals stay synchronized with visible review changes.
 
 ## Management flows (implemented)
 
@@ -136,7 +145,7 @@ All `/api/dashboard/*` endpoints require JWKS/session authentication, re-read th
 | GET    | `/dashboard/reviews`  | buyer, seller, admin | Own reviews (buyer), reviews on own products (seller), all reviews (admin)   |
 | GET    | `/dashboard/users`    | admin                | All accounts with role/status filters                                        |
 
-**Admin payment confirmation:** `POST /api/admin/orders/:id/confirm-payment` (admin only) confirms a `pending_payment` order when payment was settled out of band. It uses an atomic compare-and-set `pending_payment → paid` transition, records `adminConfirmedBy`, increments each item's `salesCount` once, unlocks downloads, and is idempotent on replay. In the admin dashboard, pending rows in the Orders tab expose a **Confirm payment** button.
+**Admin payment verification:** `POST /api/admin/orders/:id/confirm-payment` (admin only) retrieves the order's Checkout Session from Stripe and applies the same paid-status, amount, currency, ownership, and idempotency checks as buyer payment verification. An open or unpaid Stripe session cannot be marked paid by an admin. Successful admin-triggered verification records `adminConfirmedBy`; sales counters increment once. In the admin dashboard, pending rows in the Orders tab expose a **Verify payment** button.
 
 - `/dashboard/overview?range=30d|90d|12m` (default `30d`) uses `$match`, `$unwind`, `$group`, `$lookup`, `$facet` and `$dateToString` pipelines over the six application collections — no hardcoded statistics. Admin gets total sales, commission, seller earnings, orders, total users, new-user series, category revenue and pending moderation counts; seller gets gross sales, commission, net earnings, orders, visible reviews and product-status counts; buyer gets orders placed, total spent, owned products and reviews written.
 - Table endpoints accept `q`, `from`, `to` (`YYYY-MM-DD`), `range`, `rating` (1–5), `page` and `limit` (≤50), plus status filters (`status`), and `role` on `/users`. When `from` is absent, `range` filters the table to the same window as the overview. Pagination and totals come from one `$facet` pipeline.

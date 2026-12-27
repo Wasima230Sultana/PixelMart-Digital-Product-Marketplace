@@ -1,6 +1,7 @@
 /** Public, API-safe shapes. Internal ids, file keys and emails never leave the server. */
 
 import type { FileTypeFilter } from "./constants.js";
+import type { ReviewStatus } from "./constants.js";
 
 export interface PublicSeller {
   id: string;
@@ -47,6 +48,10 @@ export interface ReviewSummary {
   createdAt: string;
 }
 
+export interface OwnReviewSummary extends ReviewSummary {
+  status: ReviewStatus;
+}
+
 export interface ProductDetail extends ProductSummary {
   description: string;
   galleryImageUrls: string[];
@@ -54,6 +59,7 @@ export interface ProductDetail extends ProductSummary {
   reviews: ReviewSummary[];
   isOwned: boolean;
   hasReviewed: boolean;
+  myReview?: OwnReviewSummary;
 }
 
 export interface ProductListResponse {

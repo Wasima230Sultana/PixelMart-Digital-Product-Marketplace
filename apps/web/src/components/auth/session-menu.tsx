@@ -5,17 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, LogOut, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  logout,
-  PROFILE_UPDATED_EVENT,
-  useSession,
-  type ProfileUpdate,
-} from "@/lib/auth-client";
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "@/components/ui/avatar";
+import { apiGet } from "@/lib/api";
+import { logout, PROFILE_UPDATED_EVENT, useSession, type ProfileUpdate } from "@/lib/auth-client";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 function initialsOf(label: string): string {
   return label
@@ -29,15 +21,37 @@ export function SessionMenu() {
   const router = useRouter();
   const { data: session, isPending } = useSession();
   const [open, setOpen] = useState(false);
-  const [profile, setProfile] = useState<
-    (ProfileUpdate & { userId: string }) | null
-  >(null);
+  const [profile, setProfile] = useState<(ProfileUpdate & { userId: string }) | null>(null);
   const container = useRef<HTMLDivElement>(null);
+  const profileUpdateVersion = useRef(0);
+
+  useEffect(() => {
+    const userId = session?.user.id;
+    if (!userId) return;
+
+    const version = profileUpdateVersion.current;
+    let active = true;
+    apiGet<ProfileUpdate>("/api/me")
+      .then((savedProfile) => {
+        if (active && profileUpdateVersion.current === version) {
+          setProfile({ ...savedProfile, userId });
+        }
+      })
+      .catch(() => {
+        if (active && profileUpdateVersion.current === version) {
+          setProfile(null);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [session?.user.id]);
 
   useEffect(() => {
     const handleProfileUpdated = (event: Event): void => {
       if (!session?.user.id) return;
 
+      profileUpdateVersion.current += 1;
       setProfile({
         ...(event as CustomEvent<ProfileUpdate>).detail,
         userId: session.user.id,
@@ -45,8 +59,7 @@ export function SessionMenu() {
     };
 
     window.addEventListener(PROFILE_UPDATED_EVENT, handleProfileUpdated);
-    return () =>
-      window.removeEventListener(PROFILE_UPDATED_EVENT, handleProfileUpdated);
+    return () => window.removeEventListener(PROFILE_UPDATED_EVENT, handleProfileUpdated);
   }, [session?.user.id]);
 
   useEffect(() => {
@@ -84,10 +97,8 @@ export function SessionMenu() {
     );
   }
 
-  const activeProfile =
-    profile?.userId === session.user.id ? profile : undefined;
-  const label =
-    activeProfile?.displayName ?? session.user.name ?? session.user.email;
+  const activeProfile = profile?.userId === session.user.id ? profile : undefined;
+  const label = activeProfile?.displayName ?? session.user.name ?? session.user.email;
   const image = activeProfile?.avatarUrl ?? session.user.image ?? undefined;
 
   return (
