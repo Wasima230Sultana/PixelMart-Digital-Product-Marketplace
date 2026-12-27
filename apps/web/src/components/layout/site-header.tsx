@@ -42,7 +42,9 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex shrink-0 items-center gap-3 text-sm text-slate-300 sm:gap-4">
-          <ThemeSwitcher className="hidden md:inline-flex" />
+          <div className="hidden md:block">
+            <ThemeSwitcher />
+          </div>
           <CartLink />
           <SessionMenu />
           <button

@@ -16,16 +16,8 @@ async function initializeApp(): Promise<Express> {
 
   await connectMongo();
   await createIndexes();
-  const initializedApp = createApp();
 
-  logger.info(
-    { env: env.NODE_ENV, origin: env.BETTER_AUTH_URL ?? `http://localhost:${env.PORT}` },
-    env.NODE_ENV === "production"
-      ? "PixelMart backend deployed successfully - API is ready"
-      : "PixelMart backend initialized successfully - API is ready",
-  );
-
-  return initializedApp;
+  return createApp();
 }
 
 function getInitializedApp(): Promise<Express> {

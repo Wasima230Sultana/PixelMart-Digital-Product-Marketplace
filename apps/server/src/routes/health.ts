@@ -5,11 +5,9 @@ export const healthRouter = Router();
 
 healthRouter.get("/", async (_req, res) => {
   const ping = await getDb().command({ ping: 1 });
-  const ok = ping.ok === 1;
   res.status(200).json({
-    status: ok ? "ok" : "degraded",
-    mongo: ok,
-    message: ok ? "PixelMart backend deployed successfully - API is ready" : "Database unavailable",
+    status: ping.ok === 1 ? "ok" : "degraded",
+    mongo: ping.ok === 1,
     timestamp: new Date().toISOString(),
   });
 });
