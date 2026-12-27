@@ -4,6 +4,16 @@ Production-ready, multi-vendor marketplace for **digital products**, built with 
 
 > **Digital file delivery status:** products retain private asset metadata (`fileKey`, file name, MIME type, size), and paid buyers are entitlement-checked, but actual file upload/download is currently **disabled**. Sellers receive no upload destination and buyers receive a clear "file unavailable — seller must add file delivery storage" message. Signed local-disk endpoints exist for development/testing only and are turned off in production. See [Digital files](#digital-files) below.
 
+## Project & live links
+
+| Item           | Details                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| **Project**    | PixelMart                                                                                                                 |
+| **Purpose**    | Production-ready multi-vendor marketplace for buying and selling digital products (templates, software, media, documents) |
+| **Live site**  | https://pixelmart-digital-product-marketpla.vercel.app/                                                                   |
+| **Live API**   | https://pixel-mart-digital-product-marketpl.vercel.app/                                                                   |
+| **Repository** | https://github.com/Wasima230Sultana/PixelMart-Digital-Product-Marketplace                                                 |
+
 ## Documentation
 
 Start with the [Setup guide](docs/SETUP.md) — it explains every command in beginner-friendly language. Then open the detailed docs:
@@ -41,14 +51,14 @@ npm run dev:web              # site at http://localhost:3000 (terminal 2)
 
 Fill in real values in `.env` before starting the server. **Never commit `.env`.** Minimum values to boot:
 
-| Variable                                                       | Purpose                                     |
-| -------------------------------------------------------------- | ------------------------------------------- |
-| `MONGODB_URI`, `MONGODB_DB`                                    | MongoDB connection and database name        |
-| `BETTER_AUTH_SECRET`                                           | ≥32-byte random secret (JWKS/signing)       |
-| `APP_URL`, `BETTER_AUTH_URL`, `PUBLIC_API_URL`, `CORS_ORIGIN` | Web origin used by auth, proxy links, and allowed CORS origin |
-| `API_UPSTREAM_URL`                                             | Server-only Express target for the Next.js `/api` proxy |
-| `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`      | Stripe Checkout (USD, test keys locally)    |
-| `STRIPE_SUCCESS_URL`, `STRIPE_CANCEL_URL`, `STRIPE_FAILED_URL` | Checkout return URLs                        |
+| Variable                                                       | Purpose                                                       |
+| -------------------------------------------------------------- | ------------------------------------------------------------- |
+| `MONGODB_URI`, `MONGODB_DB`                                    | MongoDB connection and database name                          |
+| `BETTER_AUTH_SECRET`                                           | ≥32-byte random secret (JWKS/signing)                         |
+| `APP_URL`, `BETTER_AUTH_URL`, `PUBLIC_API_URL`, `CORS_ORIGIN`  | Web origin used by auth, proxy links, and allowed CORS origin |
+| `API_UPSTREAM_URL`                                             | Server-only Express target for the Next.js `/api` proxy       |
+| `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`      | Stripe Checkout (USD, test keys locally)                      |
+| `STRIPE_SUCCESS_URL`, `STRIPE_CANCEL_URL`, `STRIPE_FAILED_URL` | Checkout return URLs                                          |
 
 Generate the secret with:
 
@@ -101,7 +111,7 @@ Quality commands:
 
 **Exactly six application collections:** `users`, `products`, `categories`, `sellerApplications`, `orders`, `reviews`. Better Auth manages its own `user`, `session`, `account`, and `verification` collections separately. No seventh application collection exists.
 
-## Features implemented
+## Key features
 
 - **Auth & RBAC:** email/password + optional Google OAuth via Better Auth (MongoDB adapter), httpOnly session cookies, 15-minute RS256 JWTs verified via JWKS (`/api/auth/jwks`), live role/status re-read from `users` on every request, strict ownership checks in services, and suspended-account blocking. JWTs contain only `authUserId` — never a role.
 - **Storefront & UX:** responsive navbar/footer, dark/light theme switcher (dark default, persisted in `localStorage`), Framer Motion scroll reveals, hero search, categories, featured/trending products, featured creators, verified reviews, Explore Products with URL-mirrored filters/sorting/pagination, product detail pages with `isOwned` / `myReview`, and proper loading/empty/error states.
@@ -111,7 +121,22 @@ Quality commands:
 - **Verified reviews:** active buyers with a paid order can create one review per product, and update or delete only their own (`POST /api/reviews`, `PATCH/DELETE /api/reviews/:id`). Public feeds include a review only while its linked paid order matches buyer and product; admin can hide reviews; product rating totals stay synchronized.
 - **Cart & Stripe payments (no webhook):** buyer-only cart/checkout, server-computed USD integer-cent totals, `POST /api/orders/checkout` creates/reuses a Stripe Checkout Session, and `POST /api/orders/verify` retrieves the session from Stripe on `/checkout/success` and atomically fulfills the order once. Repeat purchases are blocked; cancelled sessions can be retried; transaction references and immutable item snapshots appear in `/orders/me` and `/orders/:id`.
 - **Admin payment verification:** admins can trigger `POST /api/admin/orders/:id/confirm-payment` ("Verify payment" in the admin Orders tab). It still requires Stripe to confirm a `complete` + `paid` session with matching amount/currency, records `adminConfirmedBy`, and uses the same idempotent fulfillment rules — an unpaid session can never be marked paid.
-- **Role-scoped dashboards:** `/me/dashboard`, `/seller/dashboard`, `/admin/dashboard` (with `/dashboard` redirecting by role) compute every KPI, chart series, and table from MongoDB aggregation pipelines (`$match`, `$group`, `$lookup`, `$facet`, `$dateToString`) — no hardcoded statistics. Range (`30d`/`90d`/`12m`), date, status, rating and search filters survive refresh via URL parameters.
+- **Role-scoped dashboards:** `/me/dashboard` is shared by any signed-in role and shows the live role's own dashboard (buyer, seller or admin); `/seller/dashboard` and `/admin/dashboard` remain role-specific, and `/dashboard` redirects by role. Every KPI, chart series, and table comes from MongoDB aggregation pipelines (`$match`, `$group`, `$lookup`, `$facet`, `$dateToString`) — no hardcoded statistics. Range (`30d`/`90d`/`12m`), date, status, rating and search filters survive refresh via URL parameters.
+
+## npm packages
+
+Installed with npm workspaces (`npm install`). Key runtime and tooling packages from `package.json`, `apps/web/package.json`, `apps/server/package.json`, and `packages/shared/package.json`:
+
+| Area                     | Packages                                                                                                                                                                                                                                                                                              |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web framework & UI       | `next` (16.5.3), `react`, `react-dom`, `tailwindcss`, `@tailwindcss/postcss`, `tw-animate-css`, `shadcn`, `@base-ui/react`, `@radix-ui/react-slot`, `class-variance-authority`, `clsx`, `cn`, `tailwind-merge`, `framer-motion`, `lucide-react`, `sonner`                                             |
+| Auth & security          | `better-auth`, `@better-auth/mongo-adapter`, `jose` (RS256 JWT / JWKS), `helmet`, `cors`                                                                                                                                                                                                              |
+| Database & validation    | `mongodb` (native driver), `zod`, `dotenv`                                                                                                                                                                                                                                                            |
+| API & uploads            | `express` (5.3.0), `multer`, `pino`, `@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`                                                                                                                                                                                                            |
+| Shared workspace         | `@pixelmart/shared` (types, Zod schemas, role/permission constants)                                                                                                                                                                                                                                   |
+| Dev, lint & test tooling | `typescript`, `tsx`, `vitest`, `supertest`, `mongodb-memory-server`, `eslint`, `@eslint/js`, `eslint-config-next`, `eslint-config-prettier`, `typescript-eslint`, `prettier`, `@types/node`, `@types/react`, `@types/react-dom`, `@types/express`, `@types/cors`, `@types/multer`, `@types/supertest` |
+
+Payments (Stripe Checkout) and AI (Gemini) are called through HTTPS APIs without additional npm SDKs; profile photos use ImgBB. See the `package.json` files for exact version ranges.
 
 ## Digital files
 
@@ -171,7 +196,7 @@ For hosting, deploy the Express API directly with Node.js (Railway / Render) fro
 - `npm run typecheck` passes in all three workspaces; `npm run build` passes (23 Next.js routes).
 - `npm run lint` passes with **0 errors** (1 non-blocking `@next/next/no-img-element` warning in `apps/web/src/components/auth/photo-field.tsx`).
 - `npm test` passes: **97 tests** across 18 test files (87 server + 10 shared), covering auth/JWKS, RBAC/ownership, catalog filters, management flows, orders/payment idempotency, reviews, profiles, dashboards, local storage, and shared schemas.
-- `npm run format:check` currently flags 22 files with formatting differences, so `npm run verify` fails at that step until you run `npm run format` once and commit the formatting changes.
+- `npm run format:check` currently flags 21 other files with formatting differences, so `npm run verify` fails at that step until you run `npm run format` once and commit the formatting changes.
 - **External hosting has not been deployed or verified from this environment.** Complete the post-deploy checklist in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) before claiming an external deployment is live.
 
 ## Rules reminder
