@@ -56,9 +56,14 @@ Implemented endpoints (all protected endpoints re-read the live user from MongoD
 | POST   | `/orders/verify`                  | Authenticated             | Verify Stripe session from return URL; fulfill idempotently    |
 | GET    | `/orders/me`                      | Authenticated             | Own order history                                              |
 | GET    | `/orders/:id`                     | Authenticated, **owner**  | Own order detail                                               |
-| GET    | `/admin/products`                 | Admin                     | Products (`?status=draft\|pending_review\|approved\|rejected`) |
+| GET    | `/admin/products`                 | Admin                     | Products (`?status=draft\|pending_review\|approved\|rejected\|archived`) |
 | POST   | `/admin/products/:id/approve`     | Admin                     | `pending_review` → `approved`                                  |
 | POST   | `/admin/products/:id/reject`      | Admin                     | `pending_review` → `rejected` (reason required)                |
+| POST   | `/admin/products/:id/archive`     | Admin                     | Archive a product (soft delete; removes it from public catalog) |
+| DELETE | `/admin/products/:id`             | Admin                     | Permanently delete only when no order/review history exists     |
+| POST   | `/admin/reviews/:id/remove`       | Admin                     | Hide review with author-visible moderation reason              |
+| PATCH  | `/admin/users/:id/role`           | Admin                     | Change role to buyer, seller, or admin; protects last active admin |
+| PATCH  | `/admin/users/:id/status`         | Admin                     | Block or unblock an account; protects last active admin        |
 | GET    | `/health`                         | Public                    | Liveness                                                       |
 
 Planned for later phases (not implemented yet): `/seller/orders`.
@@ -87,7 +92,7 @@ Google sign-in uses the same endpoint and the same `users` hook (new accounts ar
 2. The browser calls `GET /auth/token` with that cookie to receive a short-lived JWT (15 minutes, RS256). The JWT is kept in memory only and re-fetched after a reload or a 401.
 3. Client sends the JWT as `Authorization: Bearer …` on protected requests. A valid cookie is also accepted by the API for non-browser clients.
 4. Express fetches/caches JWKS from `/auth/jwks`, matches `kid`, verifies the RS256 signature, and validates `exp`, `nbf`, `iss` and `aud`.
-5. Express loads the application `users` document by `authUserId`, requires `status: active`, and uses its `role` for authorization. Token role claims are never trusted.
+5. Express loads the application `users` document by `authUserId`, requires `status: active`, and uses its `role` for authorization. Blocked (`suspended`) accounts are denied every protected request, including purchase, seller, upload, download, and dashboard actions; signed local download links also recheck account status. Token role claims are never trusted.
 6. Services additionally scope queries by the authenticated application user id (ownership).
 
 Auth-specific errors: `401 UNAUTHORIZED`, `401 INVALID_TOKEN`, `401 TOKEN_EXPIRED`, `403 FORBIDDEN`, `403 ACCOUNT_BLOCKED` and `403 OWNERSHIP_VIOLATION`.

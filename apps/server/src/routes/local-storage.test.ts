@@ -5,6 +5,7 @@ import type { Db } from "mongodb";
 import { ObjectId } from "mongodb";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { getStorage } from "../lib/storage.js";
 import {
   createManagementFixture,
   type ManagementFixture,
@@ -144,5 +145,18 @@ describe("metadata-only digital file uploads", () => {
       .expect(200);
     expect(ticket.body.data.url).toBeNull();
     expect(ticket.body.data.message).toContain("currently unavailable for download");
+
+    const downloadUrl = await getStorage().signer.signGet(uploadedKey, 300, {
+      buyerId: buyer.id.toHexString(),
+      productId,
+    });
+    const token = new URL(downloadUrl).searchParams.get("token");
+    expect(token).not.toBeNull();
+    await db.collection("users").updateOne({ _id: buyer.id }, { $set: { status: "suspended" } });
+    const blockedDownload = await request(app)
+      .get(`/api/storage/download?token=${encodeURIComponent(token ?? "")}`)
+      .expect(403);
+    expect(blockedDownload.body.error.message).toContain("account is blocked");
+    await db.collection("users").updateOne({ _id: buyer.id }, { $set: { status: "active" } });
   });
 });

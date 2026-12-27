@@ -39,6 +39,15 @@ export const ordersRepository = {
     );
   },
 
+  async hasProductReference(productId: string): Promise<boolean> {
+    return Boolean(
+      await collection("orders").findOne(
+        { "items.productId": toObjectId(productId) },
+        { projection: { _id: 1 } },
+      ),
+    );
+  },
+
   hasPaidOrderForReview(orderId: string, buyerId: string, productId: string) {
     return collection("orders").findOne(
       {

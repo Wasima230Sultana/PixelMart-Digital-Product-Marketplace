@@ -5,6 +5,7 @@ const LABELS: Record<string, { label: string; variant: BadgeProps["variant"] }> 
   pending_review: { label: "In review", variant: "warning" },
   approved: { label: "Live", variant: "success" },
   rejected: { label: "Rejected", variant: "danger" },
+  archived: { label: "Archived", variant: "neutral" },
   pending: { label: "Pending", variant: "warning" },
   active: { label: "Active", variant: "success" },
   inactive: { label: "Inactive", variant: "neutral" },

@@ -48,6 +48,7 @@ export function toProductView(doc: ProductDocument): SellerProductView {
     salesCount: doc.salesCount,
     isActive: doc.isActive,
     createdAt: iso(doc.createdAt),
+    ...(doc.submittedAt ? { submittedAt: iso(doc.submittedAt) } : {}),
     updatedAt: iso(doc.updatedAt),
     ...(doc.publishedAt ? { publishedAt: iso(doc.publishedAt) } : {}),
   };
@@ -149,7 +150,10 @@ export async function updateProduct(
     (patch.digitalAsset !== undefined &&
       patch.digitalAsset.fileKey !== product.digitalAsset.fileKey);
 
-  if (materialChange && product.status === "approved") update.status = "pending_review";
+  if (materialChange && product.status === "approved") {
+    update.status = "pending_review";
+    update.submittedAt = new Date();
+  }
 
   await productsRepository.updateById(
     id,
@@ -165,7 +169,7 @@ export async function submitProduct(sellerId: string, id: string): Promise<Selle
   const product = await ownedProduct(sellerId, id);
   if (product.status === "pending_review") {
     if (product.isActive) throw conflict("Product is already awaiting review");
-    await productsRepository.updateById(id, { isActive: true });
+    await productsRepository.updateById(id, { isActive: true, submittedAt: new Date() });
     return getMyProduct(sellerId, id);
   }
   if (product.status === "approved" && product.isActive) {
@@ -174,7 +178,7 @@ export async function submitProduct(sellerId: string, id: string): Promise<Selle
 
   await productsRepository.updateById(
     id,
-    { status: "pending_review", isActive: true },
+    { status: "pending_review", isActive: true, submittedAt: new Date() },
     ["rejectionReason", "publishedAt"],
   );
   return getMyProduct(sellerId, id);

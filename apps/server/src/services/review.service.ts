@@ -1,5 +1,10 @@
 import { ObjectId } from "mongodb";
-import { reviewCreateSchema, reviewUpdateSchema, type OwnReviewSummary } from "@pixelmart/shared";
+import {
+  reviewCreateSchema,
+  reviewModerationSchema,
+  reviewUpdateSchema,
+  type OwnReviewSummary,
+} from "@pixelmart/shared";
 import { z } from "zod";
 import type { ProductDocument, ReviewDocument } from "../db/documents.js";
 import { conflict, forbidden, notFound, isMongoDuplicateKey } from "../lib/errors.js";
@@ -28,6 +33,7 @@ function ownReviewSummary(
     body: review.body,
     createdAt: new Date(review.createdAt).toISOString(),
     status: review.status,
+    ...(review.moderationReason ? { moderationReason: review.moderationReason } : {}),
   };
 }
 
@@ -132,4 +138,33 @@ export async function deleteReview(buyerId: string, reviewId: string): Promise<{
   }
 
   return { id: toIdString(deleted._id) };
+}
+
+export async function removeReviewByAdmin(
+  adminId: string,
+  reviewId: string,
+  reason: z.infer<typeof reviewModerationSchema>["reason"],
+): Promise<{ id: string }> {
+  await requireRole(adminId, "admin");
+  const existing = await reviewsRepository.findById(reviewId);
+  if (!existing) throw notFound("Review not found");
+  if (existing.status !== "visible") throw conflict("Review has already been removed");
+
+  const removed = await reviewsRepository.moderateById(reviewId, reason);
+  if (!removed?._id) {
+    const current = await reviewsRepository.findById(reviewId);
+    if (!current) throw notFound("Review not found");
+    throw conflict("Review has already been removed");
+  }
+
+  if (
+    !(await productsRepository.removeVisibleReviewRating(
+      toIdString(removed.productId),
+      removed.rating,
+    ))
+  ) {
+    throw notFound("Product not found");
+  }
+
+  return { id: toIdString(removed._id) };
 }

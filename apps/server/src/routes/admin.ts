@@ -1,8 +1,19 @@
 import { Router } from "express";
 import { verifyAdmin } from "../auth/verify.js";
 import { activate, create, deactivate, list, update } from "../controllers/category.controller.js";
-import { approve, list as listProducts, reject } from "../controllers/moderation.controller.js";
+import {
+  approve,
+  archive,
+  list as listProducts,
+  reject,
+  remove,
+} from "../controllers/moderation.controller.js";
 import { confirmPayment } from "../controllers/order.controller.js";
+import { moderate as removeReview } from "../controllers/review.controller.js";
+import {
+  updateRole as updateUserRole,
+  updateStatus as updateUserStatus,
+} from "../controllers/admin-user.controller.js";
 import {
   allApplications,
   approveApplication,
@@ -26,4 +37,9 @@ adminRouter.post("/applications/:id/reject", asyncRoute(rejectApplication));
 adminRouter.get("/products", asyncRoute(listProducts));
 adminRouter.post("/products/:id/approve", asyncRoute(approve));
 adminRouter.post("/products/:id/reject", asyncRoute(reject));
+adminRouter.post("/products/:id/archive", asyncRoute(archive));
+adminRouter.delete("/products/:id", asyncRoute(remove));
+adminRouter.post("/reviews/:id/remove", asyncRoute(removeReview));
+adminRouter.patch("/users/:id/role", asyncRoute(updateUserRole));
+adminRouter.patch("/users/:id/status", asyncRoute(updateUserStatus));
 adminRouter.post("/orders/:id/confirm-payment", asyncRoute(confirmPayment));

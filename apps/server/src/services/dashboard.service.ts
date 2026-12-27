@@ -297,6 +297,7 @@ const reviewTable = (
         title: 1,
         body: 1,
         status: 1,
+        moderationReason: 1,
         createdAt: { $dateToString: { format: ISO_FORMAT, date: "$createdAt" } },
       },
     },

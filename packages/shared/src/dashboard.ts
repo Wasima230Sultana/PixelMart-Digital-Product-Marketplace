@@ -172,6 +172,7 @@ export interface DashboardReviewRow {
   title?: string;
   body: string;
   status: ReviewStatus;
+  moderationReason?: string;
   createdAt: string;
 }
 

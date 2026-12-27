@@ -56,7 +56,7 @@ Each requirement has an ID, is testable, and is mapped to the phase in which it 
 | ID    | Requirement                                                                                                  | Phase |
 | ----- | ------------------------------------------------------------------------------------------------------------ | ----- |
 | FR-28 | Only a buyer with a paid order containing the product can create a review; one review per product per buyer. | 6     |
-| FR-29 | Buyer can edit/delete only their own review; admin can hide a review.                                        | 6     |
+| FR-29 | Buyer can edit/delete only their own reviews; admin hides reviews with a required reason shown to the author. | 6     |
 | FR-30 | Product rating/review counts are updated from visible reviews.                                               | 6     |
 
 ## 6. Dashboards & AI

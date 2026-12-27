@@ -70,6 +70,10 @@ localStorageRouter.get(
     if (payload.purpose !== "get" || !payload.buyerId || !payload.productId) {
       throw unauthorized("Invalid download link");
     }
+    const buyer = await usersRepository.findById(payload.buyerId);
+    if (!buyer || buyer.status !== "active") {
+      throw forbidden("This account is blocked. Contact support.");
+    }
     // Recheck at read time: a ticket alone never grants access.
     if (!(await ordersRepository.hasPaidOrder(payload.buyerId, payload.productId))) {
       throw forbidden("You need to purchase this product to download it");

@@ -1,10 +1,11 @@
 import type {
   AdminApplicationView,
   AdminCategoryView,
+  AdminProductFilter,
   AdminProductView,
   AllowedAssetMimeType,
   ApplicationStatus,
-  ProductStatus,
+  Role,
   SellerApplicationView,
   SellerProductView,
   UploadTicket,
@@ -85,10 +86,20 @@ export const adminApi = {
   rejectApplication: (id: string, reason?: string) =>
     apiPost<AdminApplicationView>(`/api/admin/applications/${encode(id)}/reject`, { reason }),
 
-  products: (status?: ProductStatus) =>
+  products: (status?: AdminProductFilter) =>
     apiGet<AdminProductView[]>(`/api/admin/products${queryString({ status })}`),
   approveProduct: (id: string) =>
     apiPost<AdminProductView>(`/api/admin/products/${encode(id)}/approve`),
   rejectProduct: (id: string, reason: string) =>
     apiPost<AdminProductView>(`/api/admin/products/${encode(id)}/reject`, { reason }),
+  archiveProduct: (id: string) =>
+    apiPost<{ id: string }>(`/api/admin/products/${encode(id)}/archive`),
+  deleteProduct: (id: string) => apiDelete<{ id: string }>(`/api/admin/products/${encode(id)}`),
+  changeUserRole: (id: string, role: Role) =>
+    apiPatch<{ id: string; role: Role }>(`/api/admin/users/${encode(id)}/role`, { role }),
+  changeUserStatus: (id: string, status: "active" | "suspended") =>
+    apiPatch<{ id: string; status: "active" | "suspended" }>(
+      `/api/admin/users/${encode(id)}/status`,
+      { status },
+    ),
 };
