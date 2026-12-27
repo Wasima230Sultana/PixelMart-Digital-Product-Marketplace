@@ -1,5 +1,7 @@
 import { clearAccessToken, getAccessToken } from "./auth-client";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -26,8 +28,7 @@ async function apiRequest<T>(
   if (token) headers.set("Authorization", `Bearer ${token}`);
   if (body !== undefined) headers.set("Content-Type", "application/json");
 
-  // Callers pass same-origin paths starting with `/api` (proxied by Next.js).
-  const response = await fetch(path, {
+  const response = await fetch(`${API_URL}${path}`, {
     method,
     credentials: "include",
     cache: "no-store",
@@ -54,10 +55,9 @@ async function apiRequest<T>(
       payload.error?.code,
     );
   }
-  if (payload.data === undefined) {
-    throw new ApiError("The server returned no data");
-  }
-  return payload.data;
+if (payload.data === undefined) {
+  throw new ApiError("The server returned no data");
+}  return payload.data;
 }
 
 export const apiGet = <T>(path: string): Promise<T> => apiRequest<T>(path);
@@ -78,7 +78,7 @@ export async function apiUpload<T>(
     headers.set("Authorization", `Bearer ${token}`);
   }
 
-  const response = await fetch(path, {
+  const response = await fetch(`${API_URL}${path}`, {
     method: "POST",
     credentials: "include",
     cache: "no-store",
@@ -122,3 +122,50 @@ export const apiPatch = <T>(path: string, body: unknown): Promise<T> =>
   apiRequest<T>(path, { method: "PATCH", body });
 
 export const apiDelete = <T>(path: string): Promise<T> => apiRequest<T>(path, { method: "DELETE" });
+
+// export async function apiUpload<T>(
+//   path: string,
+//   formData: FormData,
+// ): Promise<T> {
+//   const token = await getAccessToken();
+//   const headers = new Headers();
+
+//   if (token) {
+//     headers.set("Authorization", `Bearer ${token}`);
+//   }
+
+//   const response = await fetch(`${API_URL}${path}`, {
+//     method: "POST",
+//     credentials: "include",
+//     cache: "no-store",
+//     headers,
+//     body: formData,
+//   });
+
+//   if (response.status === 401 && token) {
+//     clearAccessToken();
+//     const fresh = await getAccessToken(true);
+
+//     if (fresh) {
+//       return apiUpload<T>(path, formData);
+//     }
+//   }
+
+//   const payload = (await response.json().catch(() => ({}))) as {
+//     data?: T;
+//     error?: { message?: string; code?: string };
+//   };
+
+//   if (!response.ok) {
+//     throw new ApiError(
+//       payload.error?.message ?? "The upload could not be completed",
+//       payload.error?.code,
+//     );
+//   }
+
+//   if (payload.data === undefined) {
+//     throw new ApiError("The server returned no data");
+//   }
+
+//   return payload.data;
+// }

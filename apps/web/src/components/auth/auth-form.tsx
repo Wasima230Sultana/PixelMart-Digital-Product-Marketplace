@@ -1,7 +1,9 @@
+
 "use client";
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowRight, Loader2, ShieldCheck } from "lucide-react";
 
 import { Alert } from "@/components/ui/alert";
@@ -10,8 +12,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 import {
-  clearAccessToken,
-  getSession,
   notifyProfileUpdated,
   signIn,
   signUp,
@@ -27,6 +27,8 @@ import { PhotoField } from "./photo-field";
 type Mode = "login" | "register";
 
 export function AuthForm({ mode }: { mode: Mode }) {
+  const router = useRouter();
+
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
@@ -41,7 +43,6 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
     setError(null);
     setLoading(true);
-    clearAccessToken(); // never carry another account's JWT into the new session
 
     try {
       const result = isRegister
@@ -60,23 +61,15 @@ export function AuthForm({ mode }: { mode: Mode }) {
         return;
       }
 
-      // Mobile browsers can reject the session cookie. Confirm the session was
-      // actually stored before redirecting so the user gets a clear message
-      // instead of being bounced back to the login page.
-      const session = await getSession();
-      if (!session.data?.session) {
-        setError(
-          "Your browser did not save the sign-in cookie. Please allow cookies for this site (and turn off third-party cookie blocking) or try another browser.",
-        );
-        return;
-      }
-
       if (isRegister && photoFile) {
         const formData = new FormData();
         formData.append("image", photoFile);
 
         try {
-          const uploaded = await apiUpload<{ avatarUrl: string }>("/api/me/avatar", formData);
+          const uploaded = await apiUpload<{ avatarUrl: string }>(
+            "/api/me/avatar",
+            formData,
+          );
           notifyProfileUpdated({
             displayName: name,
             avatarUrl: uploaded.avatarUrl,
@@ -91,9 +84,8 @@ export function AuthForm({ mode }: { mode: Mode }) {
       const next = isRegister
         ? "/me"
         : safeRedirectPath(new URLSearchParams(window.location.search).get("next"));
-      // Full navigation resets the root layout's client state (session, role,
-      // cart and mobile menu) with the new first-party cookie in place.
-      window.location.assign(next);
+      router.replace(next);
+      router.refresh();
     } catch {
       setError("The server is unavailable. Please try again.");
     } finally {
@@ -112,12 +104,18 @@ export function AuthForm({ mode }: { mode: Mode }) {
       social={
         <SocialAuth
           mode={mode}
-          label={isRegister ? "Sign up with Google" : "Sign in with Google"}
+          label={
+            isRegister
+              ? "Sign up with Google"
+              : "Sign in with Google"
+          }
         />
       }
       footer={
         <p className="text-center text-sm text-slate-400">
-          {isRegister ? "Already have an account?" : "New to PixelMart?"}{" "}
+          {isRegister
+            ? "Already have an account?"
+            : "New to PixelMart?"}{" "}
           <Link
             href={isRegister ? "/login" : "/register"}
             className="font-medium text-brand-400 transition-colors hover:text-brand-300 hover:underline"
@@ -176,13 +174,19 @@ export function AuthForm({ mode }: { mode: Mode }) {
           <div className="flex items-center justify-between">
             <Label htmlFor="password">Password</Label>
 
-            {!isRegister && <span className="text-xs text-slate-500">Minimum 8 characters</span>}
+            {!isRegister && (
+              <span className="text-xs text-slate-500">
+                Minimum 8 characters
+              </span>
+            )}
           </div>
 
           <PasswordInput
             id="password"
             name="password"
-            autoComplete={isRegister ? "new-password" : "current-password"}
+            autoComplete={
+              isRegister ? "new-password" : "current-password"
+            }
             placeholder="••••••••"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
@@ -198,7 +202,11 @@ export function AuthForm({ mode }: { mode: Mode }) {
           </Alert>
         )}
 
-        <Button type="submit" className="w-full shadow-lg shadow-brand-500/20" disabled={loading}>
+        <Button
+          type="submit"
+          className="w-full shadow-lg shadow-brand-500/20"
+          disabled={loading}
+        >
           {loading ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
