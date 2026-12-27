@@ -16,9 +16,11 @@ describe("verified buyer product reviews", () => {
   let seller: SeededUser;
   let buyer: SeededUser;
   let anotherBuyer: SeededUser;
+  let admin: SeededUser;
   let sellerToken: string;
   let buyerToken: string;
   let anotherBuyerToken: string;
+  let adminToken: string;
   const productId = new ObjectId();
   const categoryId = new ObjectId();
   const orderId = new ObjectId();
@@ -45,10 +47,16 @@ describe("verified buyer product reviews", () => {
       email: "reviews-another-buyer@pixelmart.test",
       role: "buyer",
     });
-    [sellerToken, buyerToken, anotherBuyerToken] = await Promise.all([
+    admin = await fixture.seedUser({
+      authUserId: "reviews-admin",
+      email: "reviews-admin@pixelmart.test",
+      role: "admin",
+    });
+    [sellerToken, buyerToken, anotherBuyerToken, adminToken] = await Promise.all([
       fixture.tokenFor(seller.authUserId),
       fixture.tokenFor(buyer.authUserId),
       fixture.tokenFor(anotherBuyer.authUserId),
+      fixture.tokenFor(admin.authUserId),
     ]);
 
     const now = new Date();
@@ -237,6 +245,61 @@ describe("verified buyer product reviews", () => {
     expect(latestReview).not.toBeNull();
     let product = await db.collection("products").findOne({ _id: productId });
     expect(product).toMatchObject({ averageRating: latestReview!.rating, reviewCount: 1 });
+
+    await request(app)
+      .post(`/api/admin/reviews/${reviewId}/remove`)
+      .set(auth(adminToken))
+      .send({})
+      .expect(400);
+    await request(app)
+      .post(`/api/admin/reviews/${reviewId}/remove`)
+      .set(auth(sellerToken))
+      .send({ reason: "Violates review policy" })
+      .expect(403);
+
+    const removalReason = "Review violates the product review policy.";
+    await request(app)
+      .post(`/api/admin/reviews/${reviewId}/remove`)
+      .set(auth(adminToken))
+      .send({ reason: removalReason })
+      .expect(200);
+
+    const hiddenReview = await db.collection("reviews").findOne({ _id: new ObjectId(reviewId) });
+    expect(hiddenReview).toMatchObject({
+      status: "hidden",
+      moderationReason: removalReason,
+    });
+    product = await db.collection("products").findOne({ _id: productId });
+    expect(product).toMatchObject({ averageRating: 0, reviewCount: 0 });
+
+    const buyerProduct = await request(app)
+      .get("/api/products/reviewable-kit")
+      .set(auth(buyerToken))
+      .expect(200);
+    expect(buyerProduct.body.data.myReview).toMatchObject({
+      status: "hidden",
+      moderationReason: removalReason,
+    });
+    expect(buyerProduct.body.data.reviews).toHaveLength(0);
+
+    const hiddenDashboardReview = await request(app)
+      .get("/api/dashboard/reviews?status=hidden")
+      .set(auth(adminToken))
+      .expect(200);
+    expect(hiddenDashboardReview.body.data.items).toContainEqual(
+      expect.objectContaining({ id: reviewId, moderationReason: removalReason }),
+    );
+    await request(app)
+      .get("/api/reviews")
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.data).toHaveLength(0);
+      });
+    await request(app)
+      .post(`/api/admin/reviews/${reviewId}/remove`)
+      .set(auth(adminToken))
+      .send({ reason: removalReason })
+      .expect(409);
 
     await request(app).delete(`/api/reviews/${reviewId}`).set(auth(anotherBuyerToken)).expect(404);
     await request(app).delete(`/api/reviews/${reviewId}`).set(auth(buyerToken)).expect(200);

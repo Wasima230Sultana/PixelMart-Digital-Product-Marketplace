@@ -50,6 +50,7 @@ export interface ReviewSummary {
 
 export interface OwnReviewSummary extends ReviewSummary {
   status: ReviewStatus;
+  moderationReason?: string;
 }
 
 export interface ProductDetail extends ProductSummary {

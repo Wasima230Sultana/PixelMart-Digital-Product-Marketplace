@@ -1,6 +1,6 @@
 import type { ObjectId } from "mongodb";
 import type { Filter } from "mongodb";
-import type { ProductStatus } from "@pixelmart/shared";
+import type { AdminProductFilter } from "@pixelmart/shared";
 import { collection } from "../db/collections.js";
 import type { ProductDocument } from "../db/documents.js";
 import { toObjectId } from "../lib/ids.js";
@@ -23,8 +23,9 @@ export const productsRepository = {
   },
 
   /** Admin moderation queue — optionally narrowed to one status. */
-  findAll(status?: ProductStatus) {
-    const filter = status ? { status } : {};
+  findAll(status?: AdminProductFilter) {
+    const filter =
+      status === "archived" ? { isActive: false } : status ? { status, isActive: true } : {};
     return collection("products").find(filter).sort({ createdAt: -1 }).toArray();
   },
 
@@ -51,6 +52,11 @@ export const productsRepository = {
       buildUpdate(safePatch, unset),
     );
     return result.modifiedCount === 1;
+  },
+
+  async deleteById(id: string): Promise<boolean> {
+    const result = await collection("products").deleteOne({ _id: toObjectId(id) });
+    return result.deletedCount === 1;
   },
 
   /** Used by search in Phase 4; scoped to approved, active, unsuspended sellers. */

@@ -3,6 +3,8 @@ import type { PublicSeller } from "./catalog.js";
 
 /** Internal management views. storage keys and emails are never public. */
 
+export type AdminProductFilter = ProductStatus | "archived";
+
 export interface SellerProductView {
   id: string;
   title: string;
@@ -23,12 +25,14 @@ export interface SellerProductView {
   salesCount: number;
   isActive: boolean;
   createdAt: string;
+  submittedAt?: string;
   updatedAt: string;
   publishedAt?: string;
 }
 
 export interface AdminProductView extends SellerProductView {
   seller: PublicSeller;
+  categoryName: string;
 }
 
 export interface SellerApplicationView {

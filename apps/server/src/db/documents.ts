@@ -72,6 +72,7 @@ export interface ProductDocument {
   salesCount: number;
   isActive: boolean;
   createdAt: Date;
+  submittedAt?: Date;
   updatedAt: Date;
   publishedAt?: Date;
 }
@@ -131,6 +132,7 @@ export interface ReviewDocument {
   title?: string;
   body: string;
   status: ReviewStatus;
+  moderationReason?: string;
   createdAt: Date;
   updatedAt: Date;
 }

@@ -3,6 +3,7 @@ import {
   ALLOWED_ASSET_MIME_TYPES,
   FILE_TYPE_FILTERS,
   MAX_ASSET_SIZE_BYTES,
+  ROLES,
   SORT_OPTIONS,
 } from "./constants.js";
 
@@ -103,6 +104,24 @@ export const productRejectSchema = z
   })
   .strict();
 
+export const reviewModerationSchema = z
+  .object({
+    reason,
+  })
+  .strict();
+
+export const adminUserRoleSchema = z
+  .object({
+    role: z.enum(ROLES),
+  })
+  .strict();
+
+export const adminUserStatusSchema = z
+  .object({
+    status: z.enum(["active", "suspended"]),
+  })
+  .strict();
+
 export const adminFilterSchema = z
   .object({
     status: z.enum(["pending", "approved", "rejected"]).optional(),
@@ -111,7 +130,7 @@ export const adminFilterSchema = z
 
 export const adminProductFilterSchema = z
   .object({
-    status: z.enum(["draft", "pending_review", "approved", "rejected"]).optional(),
+    status: z.enum(["draft", "pending_review", "approved", "rejected", "archived"]).optional(),
   })
   .strict();
 

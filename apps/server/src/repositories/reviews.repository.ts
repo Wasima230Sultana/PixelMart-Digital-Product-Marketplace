@@ -37,6 +37,15 @@ export const reviewsRepository = {
     return collection("reviews").findOne({ _id: toObjectId(id) });
   },
 
+  async hasProductReference(productId: string): Promise<boolean> {
+    return Boolean(
+      await collection("reviews").findOne(
+        { productId: toObjectId(productId) },
+        { projection: { _id: 1 } },
+      ),
+    );
+  },
+
   async create(document: ReviewDocument): Promise<ReviewDocument> {
     await collection("reviews").insertOne(document);
     return document;
@@ -57,6 +66,20 @@ export const reviewsRepository = {
       _id: toObjectId(id),
       buyerId: toObjectId(buyerId),
     });
+  },
+
+  moderateById(id: string, reason: string) {
+    return collection("reviews").findOneAndUpdate(
+      { _id: toObjectId(id), status: "visible" },
+      {
+        $set: {
+          status: "hidden",
+          moderationReason: reason,
+          updatedAt: new Date(),
+        },
+      },
+      { returnDocument: "before" },
+    );
   },
 };
 

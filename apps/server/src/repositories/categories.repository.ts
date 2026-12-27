@@ -1,3 +1,4 @@
+import type { ObjectId } from "mongodb";
 import { collection } from "../db/collections.js";
 import type { CategoryDocument } from "../db/documents.js";
 import { toObjectId } from "../lib/ids.js";
@@ -19,6 +20,12 @@ export const categoriesRepository = {
 
   findById(id: string) {
     return collection("categories").findOne({ _id: toObjectId(id) });
+  },
+
+  findByIds(ids: ObjectId[]) {
+    return collection("categories")
+      .find({ _id: { $in: ids } })
+      .toArray();
   },
 
   async create(document: CategoryDocument): Promise<CategoryDocument> {

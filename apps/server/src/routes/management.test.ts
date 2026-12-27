@@ -19,6 +19,7 @@ describe("categories, applications, seller products, uploads and moderation", ()
   let sellerB: SeededUser;
   let buyer: SeededUser;
   let applicant: SeededUser;
+  let roleTarget: SeededUser;
   let categoryId: string;
   let adminToken: string;
   let sellerAToken: string;
@@ -104,6 +105,12 @@ describe("categories, applications, seller products, uploads and moderation", ()
       role: "buyer",
       displayName: "New Applicant",
     });
+    roleTarget = await fixture.seedUser({
+      authUserId: "mgmt-role-target",
+      email: "role-target@pixelmart.test",
+      role: "buyer",
+      displayName: "Role Target",
+    });
 
     [adminToken, sellerAToken, sellerBToken, buyerToken, applicantToken] = await Promise.all([
       fixture.tokenFor(admin.authUserId),
@@ -152,6 +159,121 @@ describe("categories, applications, seller products, uploads and moderation", ()
 
     const unauthenticated = await request(app).get("/api/seller/products").expect(401);
     expect(unauthenticated.body.error.code).toBe(ERROR_CODES.UNAUTHORIZED);
+  });
+
+  it("lets admins change user roles but protects the only active admin", async () => {
+    const targetId = roleTarget.id.toHexString();
+    await request(app)
+      .patch(`/api/admin/users/${targetId}/role`)
+      .set(auth(adminToken))
+      .send({ role: "owner" })
+      .expect(400);
+    await request(app)
+      .patch(`/api/admin/users/${targetId}/role`)
+      .set(auth(sellerAToken))
+      .send({ role: "seller" })
+      .expect(403);
+    await request(app)
+      .patch(`/api/admin/users/${admin.id.toHexString()}/role`)
+      .set(auth(adminToken))
+      .send({ role: "seller" })
+      .expect(409);
+    expect((await db.collection("users").findOne({ _id: admin.id }))?.role).toBe("admin");
+
+    const promoted = await request(app)
+      .patch(`/api/admin/users/${targetId}/role`)
+      .set(auth(adminToken))
+      .send({ role: "seller" })
+      .expect(200);
+    expect(promoted.body.data).toMatchObject({ id: targetId, role: "seller" });
+    await request(app)
+      .patch(`/api/admin/users/${targetId}/role`)
+      .set(auth(adminToken))
+      .send({ role: "buyer" })
+      .expect(200);
+    await request(app)
+      .patch(`/api/admin/users/${targetId}/role`)
+      .set(auth(adminToken))
+      .send({ role: "admin" })
+      .expect(200);
+    await request(app)
+      .patch(`/api/admin/users/${targetId}/role`)
+      .set(auth(adminToken))
+      .send({ role: "buyer" })
+      .expect(200);
+    await request(app)
+      .patch(`/api/admin/users/${admin.id.toHexString()}/role`)
+      .set(auth(adminToken))
+      .send({ role: "buyer" })
+      .expect(409);
+    expect((await db.collection("users").findOne({ _id: admin.id }))?.role).toBe("admin");
+  });
+
+  it("lets admins block and unblock users and denies blocked accounts all protected actions", async () => {
+    const sellerId = sellerA.id.toHexString();
+    await request(app)
+      .patch(`/api/admin/users/${sellerId}/status`)
+      .set(auth(adminToken))
+      .send({ status: "blocked" })
+      .expect(400);
+    await request(app)
+      .patch(`/api/admin/users/${sellerId}/status`)
+      .set(auth(sellerAToken))
+      .send({ status: "suspended" })
+      .expect(403);
+
+    const blockedSeller = await request(app)
+      .patch(`/api/admin/users/${sellerId}/status`)
+      .set(auth(adminToken))
+      .send({ status: "suspended" })
+      .expect(200);
+    expect(blockedSeller.body.data).toMatchObject({ id: sellerId, status: "suspended" });
+    expect((await db.collection("users").findOne({ _id: sellerA.id }))?.status).toBe("suspended");
+
+    const blockedProfile = await request(app).get("/api/me").set(auth(sellerAToken)).expect(403);
+    expect(blockedProfile.body.error.code).toBe(ERROR_CODES.ACCOUNT_BLOCKED);
+    await request(app).get("/api/dashboard/overview").set(auth(sellerAToken)).expect(403);
+    await request(app)
+      .post("/api/seller/products")
+      .set(auth(sellerAToken))
+      .send(productBody(categoryId, assetKey(sellerId)))
+      .expect(403);
+    await request(app)
+      .post("/api/seller/uploads/sign")
+      .set(auth(sellerAToken))
+      .send({ fileName: "kit.zip", mimeType: "application/zip", sizeBytes: 1024 })
+      .expect(403);
+
+    await request(app)
+      .patch(`/api/admin/users/${sellerId}/status`)
+      .set(auth(adminToken))
+      .send({ status: "active" })
+      .expect(200);
+    await request(app).get("/api/me").set(auth(sellerAToken)).expect(200);
+    await request(app).get("/api/dashboard/overview").set(auth(sellerAToken)).expect(200);
+
+    const buyerId = buyer.id.toHexString();
+    await request(app)
+      .patch(`/api/admin/users/${buyerId}/status`)
+      .set(auth(adminToken))
+      .send({ status: "suspended" })
+      .expect(200);
+    await request(app).post("/api/orders/checkout").set(auth(buyerToken)).send({}).expect(403);
+    await request(app).get("/api/orders/me").set(auth(buyerToken)).expect(403);
+    await request(app)
+      .patch(`/api/admin/users/${buyerId}/status`)
+      .set(auth(adminToken))
+      .send({ status: "active" })
+      .expect(200);
+    await request(app).get("/api/orders/me").set(auth(buyerToken)).expect(200);
+
+    const lastAdminBlock = await request(app)
+      .patch(`/api/admin/users/${admin.id.toHexString()}/status`)
+      .set(auth(adminToken))
+      .send({ status: "suspended" })
+      .expect(409);
+    expect(lastAdminBlock.body.error.code).toBe(ERROR_CODES.CONFLICT);
+    expect((await db.collection("users").findOne({ _id: admin.id }))?.status).toBe("active");
   });
 
   it("lets only admins manage categories and keeps inactive ones off the public list", async () => {
@@ -533,6 +655,59 @@ describe("categories, applications, seller products, uploads and moderation", ()
       status: "pending_review",
       isActive: true,
     });
+  });
+
+  it("lists product table details and archives or safely deletes products as an admin", async () => {
+    const { id } = await createSubmittedProduct();
+    const pending = await request(app)
+      .get("/api/admin/products?status=pending_review")
+      .set(auth(adminToken))
+      .expect(200);
+    expect(pending.body.data.find((product: { id: string }) => product.id === id)).toMatchObject({
+      categoryName: "UI Kits",
+      seller: { name: "Seller One" },
+    });
+    expect(
+      pending.body.data.find((product: { id: string }) => product.id === id).submittedAt,
+    ).toEqual(expect.any(String));
+
+    await request(app)
+      .post(`/api/admin/products/${id}/archive`)
+      .set(auth(sellerAToken))
+      .expect(403);
+    await request(app).post(`/api/admin/products/${id}/archive`).set(auth(adminToken)).expect(200);
+
+    const archived = await request(app)
+      .get("/api/admin/products?status=archived")
+      .set(auth(adminToken))
+      .expect(200);
+    expect(archived.body.data.find((product: { id: string }) => product.id === id)).toMatchObject({
+      status: "pending_review",
+      isActive: false,
+    });
+    const stillPending = await request(app)
+      .get("/api/admin/products?status=pending_review")
+      .set(auth(adminToken))
+      .expect(200);
+    expect(stillPending.body.data.some((product: { id: string }) => product.id === id)).toBe(false);
+
+    await request(app).delete(`/api/admin/products/${id}`).set(auth(adminToken)).expect(200);
+    expect(await db.collection("products").findOne({ _id: new ObjectId(id) })).toBeNull();
+
+    const referenced = await createSubmittedProduct();
+    await db.collection("orders").insertOne({
+      buyerId: buyer.id,
+      items: [{ productId: new ObjectId(referenced.id) }],
+      createdAt: new Date(),
+    });
+    const protectedProduct = await request(app)
+      .delete(`/api/admin/products/${referenced.id}`)
+      .set(auth(adminToken))
+      .expect(409);
+    expect(protectedProduct.body.error.message).toContain("order or review history");
+    expect(
+      await db.collection("products").findOne({ _id: new ObjectId(referenced.id) }),
+    ).not.toBeNull();
   });
 
   it("keeps order item name and price snapshots after a product changes", async () => {

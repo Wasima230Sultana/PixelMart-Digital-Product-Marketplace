@@ -44,6 +44,18 @@ export const usersRepository = {
     return result.modifiedCount === 1;
   },
 
+  async countActiveAdmins(): Promise<number> {
+    return collection("users").countDocuments({ role: "admin", status: "active" });
+  },
+
+  async changeRoleIfCurrent(id: string, currentRole: Role, role: Role): Promise<boolean> {
+    const result = await collection("users").updateOne(
+      { _id: toObjectId(id), role: currentRole },
+      { $set: { role, updatedAt: new Date() } },
+    );
+    return result.modifiedCount === 1;
+  },
+
   /** Approval promotes the applicant atomically with their seller profile. */
   async approveSeller(id: string, profile: SellerProfile): Promise<boolean> {
     const result = await collection("users").updateOne(
@@ -56,6 +68,18 @@ export const usersRepository = {
   async setStatus(id: string, status: UserDocument["status"]): Promise<boolean> {
     const result = await collection("users").updateOne(
       { _id: toObjectId(id) },
+      { $set: { status, updatedAt: new Date() } },
+    );
+    return result.modifiedCount === 1;
+  },
+
+  async setStatusIfCurrent(
+    id: string,
+    currentStatus: UserDocument["status"],
+    status: UserDocument["status"],
+  ): Promise<boolean> {
+    const result = await collection("users").updateOne(
+      { _id: toObjectId(id), status: currentStatus },
       { $set: { status, updatedAt: new Date() } },
     );
     return result.modifiedCount === 1;

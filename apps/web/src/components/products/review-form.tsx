@@ -86,6 +86,12 @@ export function ReviewForm({
           ? "You can update or remove your verified purchase review."
           : "Your review will be marked as a verified purchase."}
       </p>
+      {initialReview?.status === "hidden" && (
+        <Alert variant="error" className="mt-4">
+          This review was removed by an administrator. Reason:{" "}
+          {initialReview.moderationReason ?? "No reason was provided."}
+        </Alert>
+      )}
 
       <fieldset className="mt-4">
         <legend className="text-sm font-medium text-slate-200">Your rating</legend>

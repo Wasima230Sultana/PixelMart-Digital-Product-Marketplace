@@ -252,6 +252,9 @@ export async function getProductBySlug(slug: string, req?: Request): Promise<Pro
           body: existingReview.body,
           createdAt: new Date(existingReview.createdAt).toISOString(),
           status: existingReview.status,
+          ...(existingReview.moderationReason
+            ? { moderationReason: existingReview.moderationReason }
+            : {}),
         };
       }
     }
