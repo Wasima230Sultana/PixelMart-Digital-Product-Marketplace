@@ -1,4 +1,3 @@
-
 import express, { type Express } from "express";
 import { createApp } from "./express-app.js";
 import { assertProductionConfig, loadEnv } from "./config/env.js";
@@ -17,8 +16,16 @@ async function initializeApp(): Promise<Express> {
 
   await connectMongo();
   await createIndexes();
+  const initializedApp = createApp();
 
-  return createApp();
+  logger.info(
+    { env: env.NODE_ENV, origin: env.BETTER_AUTH_URL ?? `http://localhost:${env.PORT}` },
+    env.NODE_ENV === "production"
+      ? "PixelMart backend deployed successfully - API is ready"
+      : "PixelMart backend initialized successfully - API is ready",
+  );
+
+  return initializedApp;
 }
 
 function getInitializedApp(): Promise<Express> {

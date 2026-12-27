@@ -41,13 +41,14 @@ npm run dev:web              # site at http://localhost:3000 (terminal 2)
 
 Fill in real values in `.env` before starting the server. **Never commit `.env`.** Minimum values to boot:
 
-| Variable                                                       | Purpose                                     |
-| -------------------------------------------------------------- | ------------------------------------------- |
-| `MONGODB_URI`, `MONGODB_DB`                                    | MongoDB connection and database name        |
-| `BETTER_AUTH_SECRET`                                           | ≥32-byte random secret (JWKS/signing)       |
-| `BETTER_AUTH_URL`, `APP_URL`, `CORS_ORIGIN`                    | API origin, web origin, allowed CORS origin |
-| `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`      | Stripe Checkout (USD, test keys locally)    |
-| `STRIPE_SUCCESS_URL`, `STRIPE_CANCEL_URL`, `STRIPE_FAILED_URL` | Checkout return URLs                        |
+| Variable                                                       | Purpose                                             |
+| -------------------------------------------------------------- | --------------------------------------------------- |
+| `MONGODB_URI`, `MONGODB_DB`                                    | MongoDB connection and database name                |
+| `BETTER_AUTH_SECRET`                                           | ≥32-byte random secret (JWKS/signing)               |
+| `APP_URL`, `BETTER_AUTH_URL`, `CORS_ORIGIN`                    | **Web origin** (JWT audience/issuer + CORS)         |
+| `API_UPSTREAM_URL`                                             | Server-only Express target for Next.js `/api` proxy |
+| `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`      | Stripe Checkout (USD, test keys locally)            |
+| `STRIPE_SUCCESS_URL`, `STRIPE_CANCEL_URL`, `STRIPE_FAILED_URL` | Checkout return URLs                                |
 
 Generate the secret with:
 
@@ -102,7 +103,7 @@ Quality commands:
 
 ## Features implemented
 
-- **Auth & RBAC:** email/password + optional Google OAuth via Better Auth (MongoDB adapter), httpOnly session cookies, 15-minute RS256 JWTs verified via JWKS (`/api/auth/jwks`), live role/status re-read from `users` on every request, strict ownership checks in services, and suspended-account blocking. JWTs contain only `authUserId` — never a role.
+- **Auth & RBAC:** email/password + optional Google OAuth via Better Auth (MongoDB adapter), httpOnly **first-party** session cookies (same-origin `/api` proxy through Next.js so mobile browsers don't block sign-in), 15-minute RS256 JWTs verified via JWKS (`/api/auth/jwks`), live role/status re-read from `users` on every request, strict ownership checks in services, and suspended-account blocking. JWTs contain only `authUserId` — never a role.
 - **Storefront & UX:** responsive navbar/footer, dark/light theme switcher (dark default, persisted in `localStorage`), Framer Motion scroll reveals, hero search, categories, featured/trending products, featured creators, verified reviews, Explore Products with URL-mirrored filters/sorting/pagination, product detail pages with `isOwned` / `myReview`, and proper loading/empty/error states.
 - **Profile & photos:** `/me` updates `displayName`, `avatarUrl`, `phone`, and `bio` (`PATCH /api/me`); role, status, and ids are rejected by strict Zod schemas, and Better Auth's user record stays in sync. `POST /api/me/avatar` validates JPEG/PNG/WebP magic bytes (≤5 MB) and uploads to ImgBB over HTTPS (`IMGBB_API_KEY`).
 - **AI assistant & recommendations:** `POST /api/ai/chat` and `GET /api/ai/recommendations` call Gemini only from Express (`GEMINI_API_KEY`, default `gemini-3.5-flash-lite`), grounded in live approved-product snapshots. Every product ID is verified against MongoDB; forged/hallucinated IDs are discarded. Includes a deterministic grounded fallback, strict validation, output sanitization, and IP rate limiting (30 req/min). Available via the homepage AI discovery section and the floating **Ask AI** widget on every route. No browser AI key exists.
@@ -163,7 +164,7 @@ npm run start --workspace apps/server   # API (terminal 1)
 npm start --workspace apps/web          # Next.js client (terminal 2)
 ```
 
-For hosting, deploy the Express API directly with Node.js (Railway / Render) from the repository root using Build Command `npm ci` and Start Command `npm run start --workspace apps/server`, and deploy `apps/web` separately (e.g. Vercel with `Root Directory: apps/web` and `NEXT_PUBLIC_API_URL=https://<backend-domain>` set before building). Use HTTPS on all public origins, set `COOKIE_CROSS_SITE=true` for cross-domain cookies, ensure `APP_URL` equals the JWT audience and `BETTER_AUTH_URL` equals the issuer, and run `npm run seed:admin` once against the production database. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the full variable table and post-deploy checklist.
+The browser only calls the **web origin** (`/api/*`); Next.js rewrites those requests to `API_UPSTREAM_URL` so the Better Auth session cookie is **first-party** and sign-in works on mobile browsers (iOS Safari / Chrome Android). For hosting, deploy Express directly with Node.js (Railway / Render) from the repository root (`npm ci` → `npm run start --workspace apps/server`), deploy `apps/web` on Vercel with `API_UPSTREAM_URL=https://<backend-domain>` set before building, set `APP_URL` and `BETTER_AUTH_URL` to the **same web origin**, and keep `COOKIE_CROSS_SITE=false`. Run `npm run seed:admin` once against the production database. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the full variable table and post-deploy checklist.
 
 ## Verification status
 
