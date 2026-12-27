@@ -1,6 +1,5 @@
-import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import type { Express } from "express";
 import type { Db } from "mongodb";
 import { ObjectId } from "mongodb";
@@ -12,7 +11,7 @@ import {
   type SeededUser,
 } from "../test/management-fixture.js";
 
-describe("development-only local private storage", () => {
+describe("metadata-only digital file uploads", () => {
   let fixture: ManagementFixture;
   let app: Express;
   let db: Db;
@@ -67,7 +66,7 @@ describe("development-only local private storage", () => {
     await fixture.close();
   });
 
-  it("issues a signed API URL and writes the file outside the public folder", async () => {
+  it("issues seller-scoped file metadata without a storage upload URL", async () => {
     const ticket = await request(app)
       .post("/api/seller/uploads/sign")
       .set(auth(sellerToken))
@@ -76,62 +75,10 @@ describe("development-only local private storage", () => {
 
     uploadedKey = ticket.body.data.fileKey as string;
     expect(uploadedKey).toContain(`sellers/${seller.id.toHexString()}/`);
-
-    const url = new URL(ticket.body.data.uploadUrl as string);
-    expect(url.pathname).toBe("/api/storage/upload");
-    expect(url.searchParams.get("token")).toBeTruthy();
-
-    await request(app)
-      .put(`${url.pathname}${url.search}`)
-      .set("Content-Type", "application/zip")
-      .send(bytes)
-      .expect(204);
-
-    const path = resolve(localDir, ...uploadedKey.split("/"));
-    expect(await readFile(path)).toEqual(bytes);
-    expect(path).not.toContain(join("apps", "web", "public"));
+    expect(ticket.body.data.uploadUrl).toBeNull();
   });
 
-  it("rejects tampered links, wrong sizes and a second buyer's key", async () => {
-    const ticket = await request(app)
-      .post("/api/seller/uploads/sign")
-      .set(auth(sellerToken))
-      .send({ fileName: "again.zip", mimeType: "application/zip", sizeBytes: bytes.length })
-      .expect(200);
-    const url = new URL(ticket.body.data.uploadUrl as string);
-
-    await request(app)
-      .put(`${url.pathname}?token=tampered`)
-      .set("Content-Type", "application/zip")
-      .send(bytes)
-      .expect(401);
-
-    await request(app)
-      .put(`${url.pathname}${url.search}`)
-      .set("Content-Type", "application/zip")
-      .send(Buffer.from("too-big-for-ticket"))
-      .expect(400);
-
-    // A token whose key is not under the seller's own prefix is refused.
-    const { createStorageToken } = await import("../lib/storage-token.js");
-    const forged = createStorageToken(
-      {
-        purpose: "put",
-        key: `sellers/${new ObjectId().toHexString()}/stolen.zip`,
-        sellerId: seller.id.toHexString(),
-        sizeBytes: bytes.length,
-        exp: Math.floor(Date.now() / 1000) + 60,
-      },
-      "test-only-secret-at-least-32-characters",
-    );
-    await request(app)
-      .put(`/api/storage/upload?token=${encodeURIComponent(forged)}`)
-      .set("Content-Type", "application/zip")
-      .send(bytes)
-      .expect(403);
-  });
-
-  it("streams downloads only to paid owners through a private endpoint", async () => {
+  it("shows a delivery message only to paid owners", async () => {
     const now = new Date();
     productId = new ObjectId().toHexString();
     await db.collection("products").insertOne({
@@ -195,14 +142,7 @@ describe("development-only local private storage", () => {
       .get(`/api/products/${productId}/download`)
       .set(auth(buyerToken))
       .expect(200);
-    const url = new URL(ticket.body.data.url as string);
-    expect(url.pathname).toBe("/api/storage/download");
-
-    const response = await request(app).get(`${url.pathname}${url.search}`).expect(200);
-    expect(response.headers["content-disposition"]).toContain("attachment");
-    expect(response.headers["cache-control"]).toContain("no-store");
-    expect(Buffer.from(response.body).toString()).toBe(bytes.toString());
-
-    await request(app).get(url.pathname).expect(401);
+    expect(ticket.body.data.url).toBeNull();
+    expect(ticket.body.data.message).toContain("currently unavailable for download");
   });
 });

@@ -74,7 +74,10 @@ export function CheckoutPanel({
           <ErrorPanel message={error} onRetry={createCheckout} />
           {(code === "UNAUTHORIZED" || code === "FORBIDDEN") && (
             <div className="mt-3 text-center text-sm text-slate-400">
-              <Link href="/login" className="text-brand-400 hover:underline">
+              <Link
+                href={`/login?next=${encodeURIComponent("/checkout")}`}
+                className="text-brand-400 hover:underline"
+              >
                 Sign in with a buyer account
               </Link>{" "}
               to complete your purchase.

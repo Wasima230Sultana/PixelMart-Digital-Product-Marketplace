@@ -11,10 +11,11 @@ import {
   ShieldCheck,
   ShoppingBag,
 } from "lucide-react";
-import type { ProductDetail, ReviewSummary } from "@pixelmart/shared";
+import type { OwnReviewSummary, ProductDetail } from "@pixelmart/shared";
 import { RecommendationsSection } from "@/components/ai/recommendations-section";
 import { formatUsd } from "@/lib/catalog";
 import { AddToCartButtonFull } from "@/components/cart/add-to-cart-button";
+import { useRole } from "@/hooks/use-role";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,9 +31,13 @@ export function ProductDetailView({ slug }: { slug: string }) {
   const { data, error, loading } = usePublicData<ProductDetail>(
     `/api/products/${encodeURIComponent(slug)}`,
   );
+  const { role, loading: roleLoading, signedIn } = useRole();
   const [actionError, setActionError] = useState<string | null>(null);
+  const [authorizationRequired, setAuthorizationRequired] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [createdReview, setCreatedReview] = useState<ReviewSummary | null>(null);
+  const [myReviewState, setMyReviewState] = useState<OwnReviewSummary | null | undefined>(
+    undefined,
+  );
 
   const cartItem = (product: ProductDetail): CartItem => ({
     id: product.id,
@@ -45,8 +50,18 @@ export function ProductDetailView({ slug }: { slug: string }) {
   });
 
   async function buyNow(product: ProductDetail): Promise<void> {
-    setBusy(true);
     setActionError(null);
+    setAuthorizationRequired(false);
+    if (role !== "buyer") {
+      if (signedIn) {
+        setActionError("Only active buyer accounts can purchase this product.");
+      } else {
+        setAuthorizationRequired(true);
+      }
+      return;
+    }
+
+    setBusy(true);
     try {
       const checkout = await orderApi.checkout([product.id]);
       await redirectToStripeCheckout(checkout);
@@ -103,13 +118,29 @@ export function ProductDetailView({ slug }: { slug: string }) {
 
   if (!data) return null;
 
-  const reviewCount = data.reviewCount + (createdReview ? 1 : 0);
-  const averageRating = createdReview
-    ? Math.round(
-        ((data.averageRating * data.reviewCount + createdReview.rating) / reviewCount) * 10,
-      ) / 10
-    : data.averageRating;
-  const reviews = createdReview ? [createdReview, ...data.reviews] : data.reviews;
+  const myReview = myReviewState === undefined ? (data.myReview ?? null) : myReviewState;
+  const originalReviewVisible = data.myReview?.status === "visible";
+  const currentReviewVisible = myReview?.status === "visible";
+  const reviewCount = Math.max(
+    0,
+    data.reviewCount + Number(currentReviewVisible) - Number(originalReviewVisible),
+  );
+  const reviewRatingTotal =
+    data.averageRating * data.reviewCount -
+    (originalReviewVisible ? (data.myReview?.rating ?? 0) : 0) +
+    (currentReviewVisible ? (myReview?.rating ?? 0) : 0);
+  const averageRating =
+    reviewCount > 0 ? Math.round((reviewRatingTotal / reviewCount) * 10) / 10 : 0;
+  const visibleReviews = new Map(
+    data.reviews
+      .filter((review) => review.id !== data.myReview?.id)
+      .map((review) => [review.id, review]),
+  );
+  if (myReview?.status === "visible") visibleReviews.set(myReview.id, myReview);
+  const reviews = [...visibleReviews.values()].sort(
+    (first, second) => Date.parse(second.createdAt) - Date.parse(first.createdAt),
+  );
+  const loginHref = `/login?next=${encodeURIComponent(`/products/${encodeURIComponent(data.slug)}`)}`;
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-10 sm:py-14">
@@ -198,7 +229,12 @@ export function ProductDetailView({ slug }: { slug: string }) {
               </div>
             ) : (
               <div className="mt-4 space-y-2">
-                <Button className="w-full" size="lg" disabled={busy} onClick={() => buyNow(data)}>
+                <Button
+                  className="w-full"
+                  size="lg"
+                  disabled={busy || roleLoading}
+                  onClick={() => buyNow(data)}
+                >
                   {busy ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
@@ -212,6 +248,16 @@ export function ProductDetailView({ slug }: { slug: string }) {
             {actionError && (
               <Alert variant="error" className="mt-3">
                 {actionError}
+              </Alert>
+            )}
+            {authorizationRequired && (
+              <Alert variant="info" className="mt-3">
+                <p>
+                  Authorization required. Sign in with a buyer account to purchase this product.
+                </p>
+                <Link href={loginHref} className="mt-1 inline-block font-medium underline">
+                  Sign in and return to this product
+                </Link>
               </Alert>
             )}
             <p className="mt-3 flex items-center gap-2 text-xs text-slate-500">
@@ -258,15 +304,19 @@ export function ProductDetailView({ slug }: { slug: string }) {
         </div>
       </section>
 
-      <section className="mt-14 border-t border-white/10 pt-10">
+      <section id="reviews" className="mt-14 border-t border-white/10 pt-10">
         <h2 className="text-xl font-semibold text-white">
           Reviews <span className="text-base text-slate-500">({reviewCount})</span>
         </h2>
         <div className="mt-5">
-          {data.isOwned && !data.hasReviewed && !createdReview ? (
-            <ReviewForm productId={data.id} onCreated={setCreatedReview} />
-          ) : data.isOwned && (data.hasReviewed || createdReview) ? (
-            <Alert variant="success">Thanks for sharing your review.</Alert>
+          {data.isOwned ? (
+            <ReviewForm
+              key={myReview?.id ?? "new-review"}
+              productId={data.id}
+              initialReview={myReview ?? undefined}
+              onSaved={(review) => setMyReviewState(review)}
+              onDeleted={() => setMyReviewState(null)}
+            />
           ) : (
             <p className="text-sm text-slate-400">
               Purchase this product to leave a verified review.

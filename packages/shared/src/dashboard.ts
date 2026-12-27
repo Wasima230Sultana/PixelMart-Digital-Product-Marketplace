@@ -85,6 +85,11 @@ export interface CategoryRevenuePoint {
   units: number;
 }
 
+export interface ProductCategoryPoint {
+  name: string;
+  products: number;
+}
+
 export interface StatusPoint {
   status: string;
   count: number;
@@ -134,6 +139,7 @@ export interface DashboardOrderRow {
   total: number;
   currency: string;
   itemCount: number;
+  products: string[];
   createdAt: string;
   grossAmount?: number;
   commission?: number;
@@ -158,6 +164,8 @@ export interface DashboardProductRow {
 
 export interface DashboardReviewRow {
   id: string;
+  productId: string;
+  productSlug: string;
   productTitle: string;
   buyerName: string;
   rating: number;
@@ -205,6 +213,7 @@ export interface AdminDashboard {
   range: DashboardRange;
   stats: StatMetric[];
   charts: DashboardChartData;
+  productCategoryDistribution: ProductCategoryPoint[];
   topProducts: TopProductPoint[];
   pendingCounts: { applications: number; products: number };
   recentOrders: DashboardOrderRow[];

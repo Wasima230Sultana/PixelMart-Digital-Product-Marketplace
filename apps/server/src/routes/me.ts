@@ -52,10 +52,7 @@ async function syncBetterAuthProfile(
 
   await getDb()
     .collection("user")
-    .updateOne(
-      { _id: toObjectId(authUserId) },
-      { $set: authPatch },
-    );
+    .updateOne({ _id: toObjectId(authUserId) }, { $set: authPatch });
 }
 
 /**
@@ -64,21 +61,14 @@ async function syncBetterAuthProfile(
  */
 function getImageType(buffer: Buffer): string | null {
   // JPEG
-  if (
-    buffer.length >= 3 &&
-    buffer[0] === 0xff &&
-    buffer[1] === 0xd8 &&
-    buffer[2] === 0xff
-  ) {
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
     return "image/jpeg";
   }
 
   // PNG
   if (
     buffer.length >= 8 &&
-    buffer.subarray(0, 8).equals(
-      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    )
+    buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
   ) {
     return "image/png";
   }
@@ -98,11 +88,7 @@ function getImageType(buffer: Buffer): string | null {
 /**
  * Convert Multer errors into normal API errors.
  */
-function handleAvatarUpload(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): void {
+function handleAvatarUpload(req: Request, res: Response, next: NextFunction): void {
   avatarUpload.single("image")(req, res, (error: unknown) => {
     if (!error) {
       next();
@@ -110,13 +96,7 @@ function handleAvatarUpload(
     }
 
     if (error instanceof Error && error.name === "MulterError") {
-      next(
-        new AppError(
-          400,
-          ERROR_CODES.VALIDATION_ERROR,
-          error.message,
-        ),
-      );
+      next(new AppError(400, ERROR_CODES.VALIDATION_ERROR, error.message));
       return;
     }
 
@@ -166,6 +146,8 @@ meRouter.patch("/", async (req, res) => {
       email: updated?.email ?? user.email,
       displayName: updated?.displayName ?? user.displayName,
       avatarUrl: updated?.avatarUrl ?? user.avatarUrl,
+      phone: updated?.phone ?? user.phone,
+      bio: updated?.bio ?? user.bio,
       role: updated?.role ?? user.role,
       status: updated?.status ?? user.status,
     },
@@ -183,11 +165,7 @@ meRouter.post("/avatar", handleAvatarUpload, async (req, res) => {
   const file = req.file;
 
   if (!file) {
-    throw new AppError(
-      400,
-      ERROR_CODES.VALIDATION_ERROR,
-      "Please select an image to upload.",
-    );
+    throw new AppError(400, ERROR_CODES.VALIDATION_ERROR, "Please select an image to upload.");
   }
 
   const actualType = getImageType(file.buffer);
@@ -217,18 +195,12 @@ meRouter.post("/avatar", handleAvatarUpload, async (req, res) => {
     signal: AbortSignal.timeout(30_000),
   });
 
-  const result = (await response.json().catch(() => null)) as
-    | ImgBBResponse
-    | null;
+  const result = (await response.json().catch(() => null)) as ImgBBResponse | null;
 
   const imageUrl = result?.data?.url ?? result?.data?.display_url;
 
   if (!response.ok || !result?.success || !imageUrl) {
-    throw new AppError(
-      502,
-      ERROR_CODES.INTERNAL_ERROR,
-      "Image hosting failed. Please try again.",
-    );
+    throw new AppError(502, ERROR_CODES.INTERNAL_ERROR, "Image hosting failed. Please try again.");
   }
 
   // Only accept secure image URLs.

@@ -5,6 +5,7 @@ import type { OrderStatus } from "./constants.js";
 
 export interface OrderItemView {
   productId: string;
+  slug?: string;
   title: string;
   price: number;
   currency: string;
@@ -20,6 +21,7 @@ export interface OrderView {
   currency: string;
   status: OrderStatus;
   paymentProvider: "stripe";
+  transactionReference?: string;
   paidAt?: string;
   createdAt: string;
 }

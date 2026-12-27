@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Star } from "lucide-react";
-import type { ReviewSummary } from "@pixelmart/shared";
+import { Star, Trash2 } from "lucide-react";
+import type { OwnReviewSummary } from "@pixelmart/shared";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,14 +12,18 @@ import { reviewApi } from "@/lib/reviews-api";
 
 export function ReviewForm({
   productId,
-  onCreated,
+  initialReview,
+  onSaved,
+  onDeleted,
 }: {
   productId: string;
-  onCreated: (review: ReviewSummary) => void;
+  initialReview?: OwnReviewSummary;
+  onSaved: (review: OwnReviewSummary) => void;
+  onDeleted: () => void;
 }) {
-  const [rating, setRating] = useState(0);
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
+  const [rating, setRating] = useState(initialReview?.rating ?? 0);
+  const [title, setTitle] = useState(initialReview?.title ?? "");
+  const [body, setBody] = useState(initialReview?.body ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,15 +35,39 @@ export function ReviewForm({
     setError(null);
 
     try {
-      const review = await reviewApi.create({
+      const input = {
         productId,
         rating,
         ...(title.trim() ? { title: title.trim() } : {}),
         body: body.trim(),
-      });
-      onCreated(review);
+      };
+      const review = initialReview
+        ? await reviewApi.update(initialReview.id, {
+            rating,
+            title: title.trim(),
+            body: body.trim(),
+          })
+        : await reviewApi.create(input);
+      onSaved(review);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not submit your review.");
+      setError(cause instanceof Error ? cause.message : "Could not save your review.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteReview(): Promise<void> {
+    if (!initialReview || busy || !window.confirm("Delete your review? This cannot be undone.")) {
+      return;
+    }
+
+    setBusy(true);
+    setError(null);
+    try {
+      await reviewApi.delete(initialReview.id);
+      onDeleted();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not delete your review.");
     } finally {
       setBusy(false);
     }
@@ -50,9 +78,13 @@ export function ReviewForm({
       className="rounded-xl border border-brand-400/20 bg-brand-400/5 p-5"
       onSubmit={(event) => void submit(event)}
     >
-      <h3 className="text-base font-semibold text-white">Rate this product</h3>
+      <h3 className="text-base font-semibold text-white">
+        {initialReview ? "Update your review" : "Rate this product"}
+      </h3>
       <p className="mt-1 text-sm text-slate-400">
-        Your review will be marked as a verified purchase.
+        {initialReview
+          ? "You can update or remove your verified purchase review."
+          : "Your review will be marked as a verified purchase."}
       </p>
 
       <fieldset className="mt-4">
@@ -68,10 +100,7 @@ export function ReviewForm({
               onClick={() => setRating(value)}
               className="rounded p-1 text-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
             >
-              <Star
-                className="h-6 w-6"
-                fill={rating >= value ? "currentColor" : "none"}
-              />
+              <Star className="h-6 w-6" fill={rating >= value ? "currentColor" : "none"} />
             </button>
           ))}
         </div>
@@ -109,13 +138,22 @@ export function ReviewForm({
         </Alert>
       )}
 
-      <Button
-        className="mt-4"
-        type="submit"
-        disabled={busy || rating < 1 || body.trim().length < 10}
-      >
-        {busy ? "Submitting…" : "Submit review"}
-      </Button>
+      <div className="mt-4 flex flex-wrap gap-3">
+        <Button type="submit" disabled={busy || rating < 1 || body.trim().length < 10}>
+          {busy ? "Saving…" : initialReview ? "Save changes" : "Submit review"}
+        </Button>
+        {initialReview && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={() => void deleteReview()}
+          >
+            <Trash2 className="h-4 w-4" />
+            Delete review
+          </Button>
+        )}
+      </div>
     </form>
   );
 }

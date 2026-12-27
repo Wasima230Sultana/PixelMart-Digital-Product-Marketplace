@@ -10,11 +10,8 @@ export default async function SellerDashboardPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  return (
-    <DashboardView
-      role="seller"
-      pathname="/seller/dashboard"
-      initial={parseDashboardFilters(params, ["orders", "products", "reviews"])}
-    />
-  );
+  const initial = parseDashboardFilters(params, ["orders", "products", "reviews"]);
+  if (params.range === undefined) initial.range = "12m";
+
+  return <DashboardView role="seller" pathname="/seller/dashboard" initial={initial} />;
 }

@@ -12,16 +12,24 @@ export const reviewsRepository = {
 
   findVisibleByProduct(productId: string) {
     return collection("reviews")
-      .find({ productId: toObjectId(productId), status: "visible" })
-      .sort({ createdAt: -1 })
+      .aggregate<ReviewDocument>([
+        { $match: { productId: toObjectId(productId), status: "visible" } },
+        ...verifiedOrderStages(),
+        { $sort: { createdAt: -1 } },
+        { $project: { verifiedOrder: 0 } },
+      ])
       .toArray();
   },
 
   findRecentVisible(limit: number) {
     return collection("reviews")
-      .find({ status: "visible" })
-      .sort({ createdAt: -1 })
-      .limit(limit)
+      .aggregate<ReviewDocument>([
+        { $match: { status: "visible" } },
+        ...verifiedOrderStages(),
+        { $sort: { createdAt: -1 } },
+        { $limit: limit },
+        { $project: { verifiedOrder: 0 } },
+      ])
       .toArray();
   },
 
@@ -34,13 +42,48 @@ export const reviewsRepository = {
     return document;
   },
 
-  async updateById(id: string, patch: Partial<ReviewDocument>): Promise<boolean> {
+  updateOwnedById(id: string, buyerId: string, patch: Partial<ReviewDocument>) {
     const { _id: _ignored, ...safePatch } = patch;
     void _ignored;
-    const result = await collection("reviews").updateOne(
-      { _id: toObjectId(id) },
+    return collection("reviews").findOneAndUpdate(
+      { _id: toObjectId(id), buyerId: toObjectId(buyerId) },
       { $set: { ...safePatch, updatedAt: new Date() } },
+      { returnDocument: "before" },
     );
-    return result.modifiedCount === 1;
+  },
+
+  deleteOwnedById(id: string, buyerId: string) {
+    return collection("reviews").findOneAndDelete({
+      _id: toObjectId(id),
+      buyerId: toObjectId(buyerId),
+    });
   },
 };
+
+function verifiedOrderStages() {
+  return [
+    {
+      $lookup: {
+        from: "orders",
+        let: { orderId: "$orderId", buyerId: "$buyerId", productId: "$productId" },
+        pipeline: [
+          {
+            $match: {
+              $expr: {
+                $and: [
+                  { $eq: ["$_id", "$$orderId"] },
+                  { $eq: ["$buyerId", "$$buyerId"] },
+                  { $eq: ["$status", "paid"] },
+                  { $in: ["$$productId", "$items.productId"] },
+                ],
+              },
+            },
+          },
+          { $project: { _id: 1 } },
+        ],
+        as: "verifiedOrder",
+      },
+    },
+    { $match: { "verifiedOrder.0": { $exists: true } } },
+  ];
+}

@@ -4,6 +4,7 @@ import { CtaSection } from "@/components/home/cta-section";
 import { CategoriesSection } from "@/components/home/categories-section";
 import { FeaturedCreators } from "@/components/home/featured-creators";
 import { ReviewsSection } from "@/components/home/reviews-section";
+import { ScrollReveal } from "@/components/home/scroll-reveal";
 import { Hero } from "@/components/landing/hero";
 import { ProductSection } from "@/components/products/product-section";
 
@@ -30,50 +31,66 @@ export default function HomePage(): React.JSX.Element {
     <main>
       <Hero />
 
-      <section className="mx-auto max-w-6xl px-4 py-12">
-        <div className="grid gap-4 sm:grid-cols-3">
-          {TRUST.map(({ icon: Icon, title, body }) => (
-            <div
-              key={title}
-              className="flex gap-3 rounded-xl border border-white/10 bg-ink-900/60 p-4"
-            >
-              <Icon className="mt-0.5 h-5 w-5 shrink-0 text-brand-400" />
-              <div>
-                <h2 className="text-sm font-medium text-white">{title}</h2>
-                <p className="mt-1 text-xs leading-relaxed text-slate-400">{body}</p>
+      <ScrollReveal>
+        <section className="mx-auto max-w-6xl px-4 py-12">
+          <div className="grid gap-4 sm:grid-cols-3">
+            {TRUST.map(({ icon: Icon, title, body }) => (
+              <div
+                key={title}
+                className="flex gap-3 rounded-xl border border-white/10 bg-ink-900/60 p-4 transition-transform duration-200 hover:-translate-y-0.5"
+              >
+                <Icon className="mt-0.5 h-5 w-5 shrink-0 text-brand-400" />
+                <div>
+                  <h2 className="text-sm font-medium text-white">{title}</h2>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-400">{body}</p>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
-      </section>
+            ))}
+          </div>
+        </section>
+      </ScrollReveal>
 
-      <CategoriesSection />
+      <ScrollReveal>
+        <CategoriesSection />
+      </ScrollReveal>
 
-      <ProductSection
-        kind="featured"
-        eyebrow="Handpicked"
-        title="Featured products"
-        description="Top-rated digital products from trusted sellers."
-        href="/products?sort=rating"
-        linkLabel="See top rated"
-      />
+      <ScrollReveal>
+        <ProductSection
+          kind="featured"
+          eyebrow="Handpicked"
+          title="Featured products"
+          description="Top-rated digital products from trusted sellers."
+          href="/products?sort=rating"
+          linkLabel="See top rated"
+        />
+      </ScrollReveal>
 
-      <ProductSection
-        kind="trending"
-        eyebrow="Popular now"
-        title="Trending products"
-        description="What other buyers are picking up most often."
-        href="/products?sort=bestseller"
-        linkLabel="See bestsellers"
-      />
+      <ScrollReveal>
+        <ProductSection
+          kind="trending"
+          eyebrow="Popular now"
+          title="Trending products"
+          description="Approved products ranked by paid purchases, with ratings breaking ties."
+          href="/products?sort=bestseller"
+          linkLabel="See bestsellers"
+        />
+      </ScrollReveal>
 
-      <section className="mx-auto max-w-6xl px-4 py-12">
-        <HomeAiSearch />
-      </section>
+      <ScrollReveal>
+        <section className="mx-auto max-w-6xl px-4 py-12">
+          <HomeAiSearch />
+        </section>
+      </ScrollReveal>
 
-      <FeaturedCreators />
-      <ReviewsSection />
-      <CtaSection />
+      <ScrollReveal>
+        <FeaturedCreators />
+      </ScrollReveal>
+      <ScrollReveal>
+        <ReviewsSection />
+      </ScrollReveal>
+      <ScrollReveal>
+        <CtaSection />
+      </ScrollReveal>
     </main>
   );
 }

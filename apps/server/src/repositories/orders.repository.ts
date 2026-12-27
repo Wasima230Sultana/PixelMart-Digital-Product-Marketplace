@@ -39,6 +39,18 @@ export const ordersRepository = {
     );
   },
 
+  hasPaidOrderForReview(orderId: string, buyerId: string, productId: string) {
+    return collection("orders").findOne(
+      {
+        _id: toObjectId(orderId),
+        buyerId: toObjectId(buyerId),
+        status: "paid",
+        "items.productId": toObjectId(productId),
+      },
+      { projection: { _id: 1 } },
+    );
+  },
+
   /** Abandoned checkouts can be renewed rather than blocking a retry. */
   findReusablePending(buyerId: string, productId: string) {
     return collection("orders").findOne({
@@ -108,6 +120,7 @@ export const ordersRepository = {
     id: string,
     checkoutSessionId: string,
     paymentIntentId?: string | null,
+    adminConfirmedBy?: string,
   ): Promise<boolean> {
     const now = new Date();
     const result = await collection("orders").updateOne(
@@ -118,6 +131,7 @@ export const ordersRepository = {
           paidAt: now,
           updatedAt: now,
           ...(paymentIntentId ? { paymentIntentId } : {}),
+          ...(adminConfirmedBy ? { adminConfirmedBy } : {}),
         },
       },
     );

@@ -240,6 +240,9 @@ describe("buyer checkout, verified payment fulfillment and order ownership", () 
       .expect(200);
     expect(pending.body.data.status).toBe("pending_payment");
     expect(pending.body.data.items).toHaveLength(2);
+    expect(pending.body.data.transactionReference).toBe(sessionId);
+    expect(pending.body.data.items[0].slug).toMatch(/^starter-kit-/);
+    expect(pending.body.data.items[1].slug).toMatch(/^pro-kit-/);
 
     // No entitlement before verification.
     await request(app).get(`/api/products/${productA}/download`).set(auth(buyerToken)).expect(403);
@@ -272,13 +275,15 @@ describe("buyer checkout, verified payment fulfillment and order ownership", () 
       .expect(200);
     expect(paid.body.data.status).toBe("paid");
     expect(paid.body.data.order.total).toBe(6500);
+    expect(paid.body.data.order.transactionReference).toMatch(/^pi_test_/);
 
     const ticket = await request(app)
       .get(`/api/products/${productA}/download`)
       .set(auth(buyerToken))
       .expect(200);
-    expect(typeof ticket.body.data.url).toBe("string");
-    expect(ticket.body.data.expiresIn).toBe(300);
+    expect(ticket.body.data.url).toBeNull();
+    expect(ticket.body.data.expiresIn).toBe(0);
+    expect(ticket.body.data.message).toContain("currently unavailable for download");
     expect(
       (await request(app).get("/api/me/owned-products").set(auth(buyerToken)).expect(200)).body.data
         .productIds,
@@ -407,7 +412,7 @@ describe("buyer checkout, verified payment fulfillment and order ownership", () 
     await request(app).get(`/api/orders/${orderId}`).set(auth(buyerToken)).expect(200);
   });
 
-  it("lets only an admin confirm a pending payment once and unlocks downloads", async () => {
+  it("requires Stripe verification before an admin can confirm a payment", async () => {
     const before = await db.collection("products").findOne({ _id: new ObjectId(productB) });
     const salesBefore = before?.salesCount ?? 0;
     const start = await request(app)
@@ -416,7 +421,7 @@ describe("buyer checkout, verified payment fulfillment and order ownership", () 
       .send({ productIds: [productB] })
       .expect(200);
     const orderId = start.body.data.orderId as string;
-    stripe.markFailed(start.body.data.sessionId);
+    const sessionId = start.body.data.sessionId as string;
 
     await request(app)
       .post(`/api/admin/orders/${orderId}/confirm-payment`)
@@ -427,11 +432,25 @@ describe("buyer checkout, verified payment fulfillment and order ownership", () 
       .set(auth(sellerToken))
       .expect(403);
 
+    await request(app)
+      .post(`/api/admin/orders/${orderId}/confirm-payment`)
+      .set(auth(adminToken))
+      .expect(409);
+    const unverifiedOrder = await db.collection("orders").findOne({ _id: new ObjectId(orderId) });
+    expect(unverifiedOrder?.status).toBe("pending_payment");
+    expect(unverifiedOrder?.adminConfirmedBy).toBeUndefined();
+    expect(
+      (await db.collection("products").findOne({ _id: new ObjectId(productB) }))?.salesCount,
+    ).toBe(salesBefore);
+
+    stripe.markPaid(sessionId);
     const confirmed = await request(app)
       .post(`/api/admin/orders/${orderId}/confirm-payment`)
       .set(auth(adminToken))
       .expect(200);
     expect(confirmed.body.data.status).toBe("paid");
+    const verifiedOrder = await db.collection("orders").findOne({ _id: new ObjectId(orderId) });
+    expect(verifiedOrder?.adminConfirmedBy).toBe(admin.id.toHexString());
 
     // Replay is idempotent: no duplicate sales counter or ownership changes.
     const replay = await request(app)
@@ -446,7 +465,8 @@ describe("buyer checkout, verified payment fulfillment and order ownership", () 
       .get(`/api/products/${productB}/download`)
       .set(auth(buyer2Token))
       .expect(200);
-    expect(ticket.body.data.url).toContain("/api/storage/download");
+    expect(ticket.body.data.url).toBeNull();
+    expect(ticket.body.data.message).toContain("currently unavailable for download");
     await request(app)
       .post("/api/orders/checkout")
       .set(auth(buyer2Token))

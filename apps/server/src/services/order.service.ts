@@ -26,14 +26,22 @@ import { requireActiveUser, requireRole } from "./access.js";
 
 const iso = (value: Date): string => new Date(value).toISOString();
 
-export function toOrderView(doc: OrderDocument): OrderView {
-  const items: OrderItemView[] = doc.items.map((item) => ({
-    productId: toIdString(item.productId),
-    title: item.title,
-    price: item.price,
-    currency: item.currency,
-    fileName: item.fileName,
-  }));
+export function toOrderView(
+  doc: OrderDocument,
+  productSlugs: ReadonlyMap<string, string> = new Map(),
+): OrderView {
+  const items: OrderItemView[] = doc.items.map((item) => {
+    const productId = toIdString(item.productId);
+    const slug = item.slug ?? productSlugs.get(productId);
+    return {
+      productId,
+      ...(slug ? { slug } : {}),
+      title: item.title,
+      price: item.price,
+      currency: item.currency,
+      fileName: item.fileName,
+    };
+  });
   return {
     id: toIdString(doc._id ?? doc.buyerId),
     orderNumber: doc.orderNumber,
@@ -43,6 +51,9 @@ export function toOrderView(doc: OrderDocument): OrderView {
     currency: doc.currency,
     status: doc.status,
     paymentProvider: "stripe",
+    ...(doc.paymentIntentId || doc.checkoutSessionId
+      ? { transactionReference: doc.paymentIntentId ?? doc.checkoutSessionId }
+      : {}),
     ...(doc.paidAt ? { paidAt: iso(doc.paidAt) } : {}),
     createdAt: iso(doc.createdAt),
   };
@@ -59,6 +70,7 @@ function toOrderItem(product: ProductDocument): OrderItem {
   if (!id) throw notFound("Product not found");
   return {
     productId: id,
+    slug: product.slug,
     sellerId: product.sellerId,
     title: product.title,
     price: product.price,
@@ -206,6 +218,7 @@ export async function verifyPayment(
   buyerId: string,
   sessionId: string,
   gateway: StripeGateway = getStripeGateway(),
+  adminConfirmedBy?: string,
 ): Promise<PaymentVerificationResult> {
   await requireActiveUser(buyerId);
 
@@ -244,7 +257,12 @@ export async function verifyPayment(
 
   let fulfilled: boolean;
   try {
-    fulfilled = await ordersRepository.markPaid(orderId, sessionId, session.payment_intent);
+    fulfilled = await ordersRepository.markPaid(
+      orderId,
+      sessionId,
+      session.payment_intent,
+      adminConfirmedBy,
+    );
   } catch (error) {
     if (isMongoDuplicateKey(error)) {
       await ordersRepository.markFailed(orderId);
@@ -272,55 +290,67 @@ export async function verifyPayment(
 }
 
 /**
- * Admin-only manual confirmation for a pending order (e.g. payment settled
- * out of band). Uses the same atomic pending→paid transition, honors the
- * purchaseKey uniqueness guarantee and increments sales counters exactly once.
+ * Admin-triggered verification still requires Stripe to confirm the payment.
+ * No admin action can mark an unverified order as paid.
  */
 export async function confirmPaymentByAdmin(
   orderId: string,
   adminUserId: string,
+  gateway: StripeGateway = getStripeGateway(),
 ): Promise<OrderView> {
+  await requireRole(adminUserId, "admin");
   const order = await ordersRepository.findById(orderId);
   if (!order || !order._id) throw notFound("Order not found");
   if (order.status === "paid") return toOrderView(order);
   if (order.status !== "pending_payment") {
-    throw conflict("Only pending payment orders can be confirmed");
+    throw conflict("Only pending payment orders can be verified");
+  }
+  if (!order.checkoutSessionId) {
+    throw conflict("This order has no Stripe session to verify");
   }
 
-  let fulfilled: boolean;
-  try {
-    fulfilled = await ordersRepository.transitionStatus(orderId, "pending_payment", "paid", {
-      paidAt: new Date(),
-      adminConfirmedBy: adminUserId,
-    });
-  } catch (error) {
-    if (isMongoDuplicateKey(error)) {
-      throw conflict("One or more products were purchased concurrently", ERROR_CODES.ALREADY_OWNED);
-    }
-    throw error;
-  }
-
-  if (!fulfilled) {
-    const current = await ordersRepository.findById(orderId);
-    if (current?.status === "paid") return toOrderView(current);
-    throw conflict("Order status changed while confirming payment");
-  }
-
-  await Promise.all(
-    order.items.map((item) => productsRepository.incrementSalesCount(toIdString(item.productId))),
+  const result = await verifyPayment(
+    toIdString(order.buyerId),
+    order.checkoutSessionId,
+    gateway,
+    adminUserId,
   );
-  const updated = await ordersRepository.findById(orderId);
-  return toOrderView(updated ?? { ...order, status: "paid" });
+  if (result.status !== "paid") {
+    throw conflict("Stripe has not verified this payment; the order remains unpaid");
+  }
+  return result.order;
 }
 
 export async function listMyOrders(buyerId: string): Promise<OrderView[]> {
   await requireActiveUser(buyerId);
-  return (await ordersRepository.findByBuyer(buyerId)).map(toOrderView);
+  const orders = await ordersRepository.findByBuyer(buyerId);
+  const productSlugs = await orderProductSlugs(orders);
+  return orders.map((order) => toOrderView(order, productSlugs));
 }
 
 export async function getMyOrder(buyerId: string, orderId: string): Promise<OrderView> {
   await requireActiveUser(buyerId);
   const order = await ordersRepository.findById(orderId);
   if (!order || toIdString(order.buyerId) !== buyerId) throw notFound("Order not found");
-  return toOrderView(order);
+  const productSlugs = await orderProductSlugs([order]);
+  return toOrderView(order, productSlugs);
+}
+
+async function orderProductSlugs(orders: OrderDocument[]): Promise<Map<string, string>> {
+  const productIds = [
+    ...new Map(
+      orders.flatMap((order) =>
+        order.items
+          .filter((item) => !item.slug)
+          .map((item) => [toIdString(item.productId), item.productId] as const),
+      ),
+    ).values(),
+  ];
+  const products = await productsRepository.findByIds(productIds);
+  return new Map(
+    products.flatMap((product) => {
+      const id = product._id?.toHexString();
+      return id && product.slug ? [[id, product.slug] as const] : [];
+    }),
+  );
 }

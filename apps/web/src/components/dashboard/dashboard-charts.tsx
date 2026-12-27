@@ -20,24 +20,41 @@ const categoryBars = (overview: RoleDashboard) =>
 export function DashboardCharts({ overview }: { overview: RoleDashboard }) {
   const { charts, role } = overview;
   const isBuyer = role === "buyer";
+  const isSeller = role === "seller";
 
   return (
     <div className="space-y-4">
       <div className="grid gap-4 lg:grid-cols-2">
-        <TimeSeriesChart
-          title={isBuyer ? "Your spending over time" : "Sales & commission over time"}
-          description="Computed from paid orders in the selected range"
-          points={charts.revenueSeries}
-          series={
-            isBuyer
-              ? [{ key: "revenue", label: "Spent", color: BRAND }]
-              : [
-                  { key: "revenue", label: "Gross sales", color: BRAND },
-                  { key: "commission", label: "Commission", color: AMBER },
-                ]
-          }
-          format={formatUsd}
-        />
+        {isSeller ? (
+          <TimeSeriesChart
+            title="Sales & estimated earnings"
+            description="Paid orders · estimated earnings after the 10% platform commission"
+            points={charts.revenueSeries.map((point) => ({
+              ...point,
+              netEarnings: point.revenue - point.commission,
+            }))}
+            series={[
+              { key: "revenue", label: "Gross sales", color: BRAND },
+              { key: "netEarnings", label: "Net earnings", color: EMERALD },
+            ]}
+            format={formatUsd}
+          />
+        ) : (
+          <TimeSeriesChart
+            title={isBuyer ? "Your spending over time" : "Sales & commission over time"}
+            description="Computed from paid orders in the selected range"
+            points={charts.revenueSeries}
+            series={
+              isBuyer
+                ? [{ key: "revenue", label: "Spent", color: BRAND }]
+                : [
+                    { key: "revenue", label: "Gross sales", color: BRAND },
+                    { key: "commission", label: "Commission", color: AMBER },
+                  ]
+            }
+            format={formatUsd}
+          />
+        )}
         {charts.userSeries ? (
           <TimeSeriesChart
             title="New users over time"
@@ -74,7 +91,21 @@ export function DashboardCharts({ overview }: { overview: RoleDashboard }) {
           }))}
           color="bg-amber-400"
         />
-        <ChartCard title="Top products" description="Ranked by paid revenue">
+        {overview.role === "admin" && (
+          <HorizontalBars
+            title="Products by category"
+            description="Product counts across the catalog"
+            items={overview.productCategoryDistribution.map((item) => ({
+              label: item.name,
+              value: item.products,
+              display: `${item.products} ${item.products === 1 ? "product" : "products"}`,
+            }))}
+          />
+        )}
+        <ChartCard
+          title={isSeller ? "Best-selling products" : "Top products"}
+          description={isSeller ? "Ranked by paid units sold" : "Ranked by paid revenue"}
+        >
           <div className="space-y-2 text-sm">
             {overview.topProducts.length === 0 ? (
               <p className="text-xs text-slate-500">No paid sales in this range yet.</p>
@@ -83,7 +114,9 @@ export function DashboardCharts({ overview }: { overview: RoleDashboard }) {
                 <div key={product.id} className="flex items-center justify-between gap-2">
                   <span className="truncate text-slate-300">{product.title}</span>
                   <span className="shrink-0 font-medium text-white">
-                    {formatUsd(product.revenue)}
+                    {isSeller
+                      ? `${product.units} ${product.units === 1 ? "sale" : "sales"}`
+                      : formatUsd(product.revenue)}
                   </span>
                 </div>
               ))
@@ -113,17 +146,6 @@ export function DashboardCharts({ overview }: { overview: RoleDashboard }) {
               </Link>
             </div>
           </ChartCard>
-        )}
-        {role === "seller" && (
-          <HorizontalBars
-            title="Your product statuses"
-            items={overview.productStatus.map((item) => ({
-              label: item.status.replace("_", " "),
-              value: item.count,
-              display: String(item.count),
-            }))}
-            color="bg-emerald-400"
-          />
         )}
       </div>
     </div>

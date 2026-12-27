@@ -63,7 +63,7 @@ export const usersRepository = {
 
   async updateProfile(
     id: string,
-    patch: { displayName?: string; avatarUrl?: string },
+    patch: { displayName?: string; avatarUrl?: string; phone?: string; bio?: string },
   ): Promise<boolean> {
     const result = await collection("users").updateOne(
       { _id: toObjectId(id) },

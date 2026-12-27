@@ -17,7 +17,7 @@ PixelMart is a production-ready, multi-vendor marketplace for **digital products
 | Buyer discovery, purchase, download, review        | Physical goods / shipping          |
 | Seller onboarding and product management           | Messaging / chat between users     |
 | Admin moderation of applications and products      | Multi-currency (USD only)          |
-| Secure auth, RBAC, payments, private file delivery | Seller payouts / commission ledger |
+| Secure auth, RBAC, payments, file-delivery status | Seller payouts / commission ledger |
 | Dynamic dashboards and AI recommendations          | Public user profiles               |
 
 ## 3. Actors — exactly three roles
@@ -47,7 +47,7 @@ See `NON-FUNCTIONAL-REQUIREMENTS.md` for performance, security, reliability, and
 3. No additional application collections without explicit approval.
 4. Never trust frontend roles or user IDs; verify JWT signatures via JWKS; check current DB status/permissions.
 5. Enforce ownership in backend services.
-6. Store digital files privately on local persistent disk (no R2 required); verify payments on the server via the Stripe API on the success return (no webhook); allow admin confirmation for pending payments; prevent duplicate fulfillment.
+6. When file delivery storage is not configured, seller products must retain file metadata and authorized buyers must receive a clear unavailable-download message; verify payments on the server via the Stripe API on the success return (no webhook); allow admin confirmation for pending payments; prevent duplicate fulfillment.
 7. No hardcoded dashboard statistics — all values come from aggregations.
 8. Secrets only via environment variables.
 9. Strict TypeScript, no console errors, no broken routes on refresh.
@@ -63,7 +63,7 @@ See `NON-FUNCTIONAL-REQUIREMENTS.md` for performance, security, reliability, and
 | Auth          | Better Auth + MongoDB adapter, JWT/JWKS verification, role from application DB                                    |
 | Payment       | **Stripe**, Checkout with publishable + secret keys and session verification on return (no webhook), **USD** only |
 | Public images | **Cloudinary** (public URLs stored in Mongo)                                                                      |
-| Digital files | **Private local disk** (`LOCAL_STORAGE_DIR`, HMAC-signed 300s API URLs, no R2 required; R2 optional)              |
+| Digital files | **Metadata only until private file delivery is configured** (no local disk or R2 upload/download in the current implementation) |
 | AI            | Gemini API called only from Express                                                                               |
 
 ## 8. Key definitions

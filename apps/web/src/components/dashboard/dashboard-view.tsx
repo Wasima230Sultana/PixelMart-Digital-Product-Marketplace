@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { Role, RoleDashboard } from "@pixelmart/shared";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { RoleGate } from "@/components/management/role-gate";
 import { ErrorPanel, LoadingPanel } from "@/components/ui/state-panel";
 import { useAsyncData } from "@/hooks/use-async-data";
@@ -23,9 +25,61 @@ const TITLES: Record<Role, { title: string; description: string }> = {
   },
   admin: {
     title: "Platform dashboard",
-    description: "Marketplace sales, commission, user growth and moderation queues.",
+    description: "Live marketplace totals, verified sales, registrations and approvals.",
   },
 };
+
+const SELLER_PRODUCT_STATUSES = [
+  { status: "approved", label: "Approved", tone: "border-emerald-400/20 bg-emerald-400/5" },
+  {
+    status: "pending_review",
+    label: "Pending review",
+    tone: "border-amber-400/20 bg-amber-400/5",
+  },
+  { status: "draft", label: "Drafts", tone: "border-white/10 bg-white/[0.03]" },
+  { status: "rejected", label: "Rejected", tone: "border-rose-400/20 bg-rose-400/5" },
+] as const;
+
+function SellerProductStatusCards({
+  productStatus,
+}: {
+  productStatus: Extract<RoleDashboard, { role: "seller" }>["productStatus"];
+}) {
+  const counts = new Map(productStatus.map(({ status, count }) => [status, count]));
+  const total = productStatus.reduce((sum, item) => sum + item.count, 0);
+
+  return (
+    <section aria-labelledby="seller-products-overview" className="space-y-3">
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <h2 id="seller-products-overview" className="text-lg font-semibold text-white">
+            Product overview
+          </h2>
+          <p className="mt-1 text-sm text-slate-400">Your products by review status</p>
+        </div>
+        <Link
+          href="/seller/products"
+          className="shrink-0 text-sm font-medium text-brand-300 hover:text-brand-200"
+        >
+          Manage products
+        </Link>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+        <div className="rounded-xl border border-brand-400/20 bg-brand-400/5 p-4">
+          <p className="text-xs uppercase tracking-wide text-slate-400">Total products</p>
+          <p className="mt-2 text-2xl font-semibold text-white">{total}</p>
+        </div>
+        {SELLER_PRODUCT_STATUSES.map(({ status, label, tone }) => (
+          <div key={status} className={`rounded-xl border p-4 transition-colors ${tone}`}>
+            <p className="text-xs uppercase tracking-wide text-slate-400">{label}</p>
+            <p className="mt-2 text-2xl font-semibold text-white">{counts.get(status) ?? 0}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 function DashboardContent({
   role,
@@ -61,14 +115,28 @@ function DashboardContent({
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs uppercase tracking-widest text-brand-400">Analytics</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white">{heading.title}</h1>
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+            {heading.title}
+          </h1>
           <p className="mt-1 max-w-2xl text-sm text-slate-400">{heading.description}</p>
         </div>
-        {overview && (
-          <p className="text-xs text-slate-500">
-            Updated {new Date(overview.generatedAt).toLocaleTimeString()}
-          </p>
-        )}
+        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+          {role === "seller" && (
+            <>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/seller/products">Manage products</Link>
+              </Button>
+              <Button asChild size="sm">
+                <Link href="/seller/products/new">Add product</Link>
+              </Button>
+            </>
+          )}
+          {overview && (
+            <p className="w-full text-xs text-slate-500 sm:text-right">
+              Updated {new Date(overview.generatedAt).toLocaleTimeString()}
+            </p>
+          )}
+        </div>
       </div>
 
       {loading && !overview ? (
@@ -78,6 +146,9 @@ function DashboardContent({
       ) : overview ? (
         <>
           <StatGrid stats={overview.stats} />
+          {role === "seller" && overview.role === "seller" && (
+            <SellerProductStatusCards productStatus={overview.productStatus} />
+          )}
           <DashboardCharts overview={overview} />
         </>
       ) : null}

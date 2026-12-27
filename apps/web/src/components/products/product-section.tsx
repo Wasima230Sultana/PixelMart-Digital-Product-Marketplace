@@ -23,6 +23,10 @@ export function ProductSection({
 }) {
   const { data, error, loading } = usePublicData<HighlightsResponse>("/api/products/highlights");
 
+  if (!loading && !error && kind === "trending" && data?.trending.length === 0) {
+    return null;
+  }
+
   return (
     <section className="mx-auto max-w-6xl px-4 py-12 sm:py-16">
       <SectionHeader

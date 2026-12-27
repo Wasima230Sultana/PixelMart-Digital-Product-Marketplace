@@ -6,42 +6,27 @@ import { motion } from "framer-motion";
 import {
   CalendarDays,
   Check,
+  FileText,
   LockKeyhole,
   LogOut,
   Mail,
   PackageCheck,
   Pencil,
+  Phone,
   ShieldCheck,
   UserRound,
   X,
 } from "lucide-react";
 import type { Role } from "@pixelmart/shared";
 
-import {
-  logout,
-  notifyProfileUpdated,
-  useSession,
-} from "@/lib/auth-client";
+import { logout, notifyProfileUpdated, useSession } from "@/lib/auth-client";
 import { ApiError, apiGet, apiPatch } from "@/lib/api";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  EmptyPanel,
-  ErrorPanel,
-  LoadingPanel,
-} from "@/components/ui/state-panel";
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "@/components/ui/avatar";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyPanel, ErrorPanel, LoadingPanel } from "@/components/ui/state-panel";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { PhotoField } from "@/components/auth/photo-field";
 
 interface Profile {
@@ -49,6 +34,8 @@ interface Profile {
   email: string;
   displayName: string;
   avatarUrl?: string;
+  phone?: string;
+  bio?: string;
   role: Role;
   status: "active" | "suspended" | "pending";
 }
@@ -69,10 +56,12 @@ function DetailRow({
   icon: Icon,
   label,
   value,
+  multiline = false,
 }: {
   icon: typeof Mail;
   label: string;
   value: string;
+  multiline?: boolean;
 }) {
   return (
     <div className="flex items-start gap-3 py-3">
@@ -81,10 +70,16 @@ function DetailRow({
       </span>
 
       <div className="min-w-0">
-        <p className="text-xs uppercase tracking-wide text-slate-500">
-          {label}
+        <p className="text-xs uppercase tracking-wide text-slate-500">{label}</p>
+        <p
+          className={
+            multiline
+              ? "whitespace-pre-wrap text-sm text-slate-200"
+              : "truncate text-sm text-slate-200"
+          }
+        >
+          {value}
         </p>
-        <p className="truncate text-sm text-slate-200">{value}</p>
       </div>
     </div>
   );
@@ -106,6 +101,8 @@ export default function AccountPage() {
   const [editing, setEditing] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
   const [imageDraft, setImageDraft] = useState("");
+  const [phoneDraft, setPhoneDraft] = useState("");
+  const [bioDraft, setBioDraft] = useState("");
 
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -114,10 +111,7 @@ export default function AccountPage() {
   const sessionId = session?.user.id;
   const loading = Boolean(session && !profile && !error);
 
-  const ownedCount =
-    owned && profile && owned.forId === profile.id
-      ? owned.count
-      : null;
+  const ownedCount = owned && profile && owned.forId === profile.id ? owned.count : null;
 
   // Redirect users who are not logged in.
   useEffect(() => {
@@ -141,19 +135,12 @@ export default function AccountPage() {
       .catch((cause: unknown) => {
         if (!active) return;
 
-        if (
-          cause instanceof ApiError &&
-          cause.code === "UNAUTHORIZED"
-        ) {
+        if (cause instanceof ApiError && cause.code === "UNAUTHORIZED") {
           router.replace("/login?next=/me");
           return;
         }
 
-        setError(
-          cause instanceof Error
-            ? cause.message
-            : "Could not load your account.",
-        );
+        setError(cause instanceof Error ? cause.message : "Could not load your account.");
       });
 
     return () => {
@@ -198,9 +185,9 @@ export default function AccountPage() {
 
   function startEditing(): void {
     setNameDraft(profile?.displayName ?? "");
-    setImageDraft(
-      profile?.avatarUrl || session?.user.image || "",
-    );
+    setImageDraft(profile?.avatarUrl || session?.user.image || "");
+    setPhoneDraft(profile?.phone ?? "");
+    setBioDraft(profile?.bio ?? "");
     setSaveError(null);
     setSavedNotice(false);
     setEditing(true);
@@ -245,17 +232,15 @@ export default function AccountPage() {
       const updated = await apiPatch<Profile>("/api/me", {
         displayName: trimmedName,
         ...(imageDraft ? { avatarUrl: imageDraft } : {}),
+        phone: phoneDraft.trim(),
+        bio: bioDraft.trim(),
       });
 
       const savedProfile = {
         ...updated,
         // Keep the latest uploaded photo if the PATCH response
         // does not include avatarUrl.
-        avatarUrl:
-          updated.avatarUrl ??
-          profile.avatarUrl ??
-          imageDraft ??
-          undefined,
+        avatarUrl: updated.avatarUrl ?? profile.avatarUrl ?? imageDraft ?? undefined,
       };
 
       setProfile(savedProfile);
@@ -269,11 +254,7 @@ export default function AccountPage() {
 
       await refetch();
     } catch (cause) {
-      setSaveError(
-        cause instanceof Error
-          ? cause.message
-          : "Could not update your profile.",
-      );
+      setSaveError(cause instanceof Error ? cause.message : "Could not update your profile.");
     } finally {
       setSaving(false);
     }
@@ -303,15 +284,9 @@ export default function AccountPage() {
 
   if (!profile) return null;
 
-  const name =
-    profile.displayName ||
-    session?.user.name ||
-    "Your account";
+  const name = profile.displayName || session?.user.name || "Your account";
 
-  const image =
-    profile.avatarUrl ||
-    session?.user.image ||
-    undefined;
+  const image = profile.avatarUrl || session?.user.image || undefined;
 
   return (
     <main className="relative min-h-[calc(100vh-4rem)] overflow-hidden">
@@ -342,16 +317,11 @@ export default function AccountPage() {
                 My account
               </p>
 
-              <h1 className="mt-1 text-2xl font-semibold text-white sm:text-3xl">
-                {name}
-              </h1>
+              <h1 className="mt-1 text-2xl font-semibold text-white sm:text-3xl">{name}</h1>
             </div>
           </div>
 
-          <Button
-            variant="outline"
-            onClick={() => void handleLogout()}
-          >
+          <Button variant="outline" onClick={() => void handleLogout()}>
             <LogOut className="h-4 w-4" />
             Log out
           </Button>
@@ -364,13 +334,7 @@ export default function AccountPage() {
             {ROLE_LABEL[profile.role]}
           </Badge>
 
-          <Badge
-            variant={
-              profile.status === "active"
-                ? "success"
-                : "danger"
-            }
-          >
+          <Badge variant={profile.status === "active" ? "success" : "danger"}>
             {profile.status === "active" ? "Active" : "Blocked"}
           </Badge>
         </div>
@@ -391,12 +355,7 @@ export default function AccountPage() {
               </CardTitle>
 
               {!editing && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={startEditing}
-                >
+                <Button type="button" variant="outline" size="sm" onClick={startEditing}>
                   <Pencil className="h-3.5 w-3.5" />
                   Edit profile
                 </Button>
@@ -420,9 +379,7 @@ export default function AccountPage() {
                       value={nameDraft}
                       maxLength={80}
                       disabled={saving}
-                      onChange={(event) =>
-                        setNameDraft(event.target.value)
-                      }
+                      onChange={(event) => setNameDraft(event.target.value)}
                       className="h-10 w-full rounded-lg border border-white/15 bg-ink-950 px-3 text-sm text-white outline-none focus:border-brand-400 disabled:opacity-50"
                     />
                   </div>
@@ -435,11 +392,43 @@ export default function AccountPage() {
                     onChange={handlePhotoChange}
                   />
 
-                  {saveError && (
-                    <p className="text-xs text-red-300">
-                      {saveError}
-                    </p>
-                  )}
+                  <div className="space-y-2">
+                    <label
+                      htmlFor="profile-phone"
+                      className="text-xs uppercase tracking-wide text-slate-500"
+                    >
+                      Phone
+                    </label>
+                    <input
+                      id="profile-phone"
+                      type="tel"
+                      value={phoneDraft}
+                      maxLength={30}
+                      disabled={saving}
+                      onChange={(event) => setPhoneDraft(event.target.value)}
+                      className="h-10 w-full rounded-lg border border-white/15 bg-ink-950 px-3 text-sm text-white outline-none focus:border-brand-400 disabled:opacity-50"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label
+                      htmlFor="profile-bio"
+                      className="text-xs uppercase tracking-wide text-slate-500"
+                    >
+                      Bio
+                    </label>
+                    <textarea
+                      id="profile-bio"
+                      value={bioDraft}
+                      maxLength={500}
+                      rows={4}
+                      disabled={saving}
+                      onChange={(event) => setBioDraft(event.target.value)}
+                      className="w-full rounded-lg border border-white/15 bg-ink-950 px-3 py-2 text-sm text-white outline-none focus:border-brand-400 disabled:opacity-50"
+                    />
+                  </div>
+
+                  {saveError && <p className="text-xs text-red-300">{saveError}</p>}
 
                   <div className="flex flex-wrap gap-2">
                     <Button
@@ -459,11 +448,9 @@ export default function AccountPage() {
                       disabled={saving}
                       onClick={() => {
                         setNameDraft(profile.displayName);
-                        setImageDraft(
-                          profile.avatarUrl ||
-                            session?.user.image ||
-                            "",
-                        );
+                        setImageDraft(profile.avatarUrl || session?.user.image || "");
+                        setPhoneDraft(profile.phone ?? "");
+                        setBioDraft(profile.bio ?? "");
                         setSaveError(null);
                         setEditing(false);
                       }}
@@ -474,9 +461,8 @@ export default function AccountPage() {
                   </div>
 
                   <p className="text-xs leading-relaxed text-slate-500">
-                    Your photo is saved immediately after a successful
-                    upload. Your display name is saved when you select
-                    Save changes.
+                    Your photo is saved immediately after a successful upload. Your display name is
+                    saved when you select Save changes.
                   </p>
                 </div>
               ) : (
@@ -488,22 +474,24 @@ export default function AccountPage() {
               )}
 
               {savedNotice && !editing && (
-                <p className="py-2 text-xs text-emerald-300">
-                  Profile updated successfully.
-                </p>
+                <p className="py-2 text-xs text-emerald-300">Profile updated successfully.</p>
               )}
 
-              <DetailRow
-                icon={Mail}
-                label="Email"
-                value={profile.email}
-              />
+              <DetailRow icon={Mail} label="Email" value={profile.email} />
 
-              <DetailRow
-                icon={CalendarDays}
-                label="Account ID"
-                value={profile.id}
-              />
+              {!editing && (
+                <>
+                  <DetailRow icon={Phone} label="Phone" value={profile.phone || "Not provided"} />
+                  <DetailRow
+                    icon={FileText}
+                    label="Bio"
+                    value={profile.bio || "Not provided"}
+                    multiline
+                  />
+                </>
+              )}
+
+              <DetailRow icon={CalendarDays} label="Account ID" value={profile.id} />
             </CardContent>
           </Card>
 
@@ -518,15 +506,13 @@ export default function AccountPage() {
 
             <CardContent className="space-y-4 text-sm leading-relaxed text-slate-400">
               <p>
-                Your session cookie stays private to the browser.
-                Protected requests use a short-lived JWT verified
-                against the server&apos;s published keys.
+                Your session cookie stays private to the browser. Protected requests use a
+                short-lived JWT verified against the server&apos;s published keys.
               </p>
 
               <p>
-                Your role and status are read from the database on
-                every request — changing a client-side value cannot
-                grant access.
+                Your role and status are read from the database on every request — changing a
+                client-side value cannot grant access.
               </p>
 
               <Badge variant="neutral" className="mt-1">
@@ -556,8 +542,7 @@ export default function AccountPage() {
                   />
                 ) : (
                   <p className="rounded-xl border border-brand-400/20 bg-brand-400/5 px-5 py-6 text-sm text-brand-100">
-                    You own {ownedCount}{" "}
-                    {ownedCount === 1 ? "product" : "products"}.
+                    You own {ownedCount} {ownedCount === 1 ? "product" : "products"}.
                   </p>
                 )
               ) : (

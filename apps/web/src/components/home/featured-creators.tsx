@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import type { CreatorSummary } from "@pixelmart/shared";
 import { Rating } from "@/components/ui/rating";
 import { SectionHeader } from "@/components/ui/section-header";
@@ -44,15 +45,26 @@ export function FeaturedCreators() {
             {data.map((creator) => (
               <article
                 key={creator.id}
-                className="rounded-xl border border-white/10 bg-ink-900 p-5 transition-colors hover:border-brand-400/30"
+                className="rounded-xl border border-white/10 bg-ink-900 p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-400/30"
               >
                 <div className="flex items-center gap-3">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-brand-400 to-indigo-400 text-sm font-bold text-ink-950">
-                    {initialsOf(creator.name)}
-                  </span>
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-brand-400 to-indigo-400 text-sm font-bold text-ink-950">
+                    {creator.avatarUrl ? (
+                      <Image
+                        src={creator.avatarUrl}
+                        alt={`${creator.name}'s profile`}
+                        width={44}
+                        height={44}
+                        unoptimized
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      initialsOf(creator.name)
+                    )}
+                  </div>
                   <div className="min-w-0">
-                    <h3 className="truncate font-medium text-white">{creator.storeName}</h3>
-                    <p className="truncate text-xs text-slate-400">by {creator.name}</p>
+                    <h3 className="truncate font-medium text-white">{creator.name}</h3>
+                    <p className="truncate text-xs text-slate-400">{creator.storeName}</p>
                   </div>
                 </div>
                 <p className="mt-4 line-clamp-2 text-sm leading-relaxed text-slate-400">
@@ -61,7 +73,8 @@ export function FeaturedCreators() {
                 <div className="mt-4 flex items-center justify-between border-t border-white/5 pt-3">
                   <Rating value={creator.averageRating} />
                   <span className="text-xs text-slate-500">
-                    {creator.productCount} {creator.productCount === 1 ? "product" : "products"}
+                    {creator.productCount} published{" "}
+                    {creator.productCount === 1 ? "product" : "products"}
                   </span>
                 </div>
               </article>

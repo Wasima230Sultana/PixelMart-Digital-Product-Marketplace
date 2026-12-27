@@ -1,22 +1,43 @@
 import { ObjectId } from "mongodb";
-import { reviewCreateSchema, type ReviewSummary } from "@pixelmart/shared";
+import { reviewCreateSchema, reviewUpdateSchema, type OwnReviewSummary } from "@pixelmart/shared";
 import { z } from "zod";
-import type { ReviewDocument } from "../db/documents.js";
+import type { ProductDocument, ReviewDocument } from "../db/documents.js";
 import { conflict, forbidden, notFound, isMongoDuplicateKey } from "../lib/errors.js";
+import { toIdString } from "../lib/ids.js";
 import { ordersRepository } from "../repositories/orders.repository.js";
 import { productsRepository } from "../repositories/products.repository.js";
 import { reviewsRepository } from "../repositories/reviews.repository.js";
 import { requireRole } from "./access.js";
 
 type ReviewInput = z.infer<typeof reviewCreateSchema>;
+type ReviewUpdate = z.infer<typeof reviewUpdateSchema>;
 
-export async function createReview(
-  buyerId: string,
-  input: ReviewInput,
-): Promise<ReviewSummary> {
+function ownReviewSummary(
+  review: ReviewDocument,
+  product: ProductDocument,
+  buyerName: string,
+): OwnReviewSummary {
+  return {
+    id: toIdString(review._id ?? review.productId),
+    productId: toIdString(review.productId),
+    productTitle: product.title,
+    productSlug: product.slug,
+    buyerName,
+    rating: review.rating,
+    ...(review.title ? { title: review.title } : {}),
+    body: review.body,
+    createdAt: new Date(review.createdAt).toISOString(),
+    status: review.status,
+  };
+}
+
+export async function createReview(buyerId: string, input: ReviewInput): Promise<OwnReviewSummary> {
   const buyer = await requireRole(buyerId, "buyer");
   const product = await productsRepository.findById(input.productId);
   if (!product?._id) throw notFound("Product not found");
+  if (product.sellerId.equals(new ObjectId(buyerId))) {
+    throw forbidden("Sellers cannot review their own products.");
+  }
 
   const paidOrder = await ordersRepository.hasPaidOrder(buyerId, input.productId);
   if (!paidOrder?._id) {
@@ -55,15 +76,60 @@ export async function createReview(
     throw notFound("Product not found");
   }
 
-  return {
-    id: reviewId.toHexString(),
-    productId: input.productId,
-    productTitle: product.title,
-    productSlug: product.slug,
-    buyerName: buyer.displayName || "Verified buyer",
-    rating: input.rating,
-    ...(input.title ? { title: input.title } : {}),
-    body: input.body,
-    createdAt: now.toISOString(),
-  };
+  return ownReviewSummary(review, product, buyer.displayName || "Verified buyer");
+}
+
+export async function updateReview(
+  buyerId: string,
+  reviewId: string,
+  input: ReviewUpdate,
+): Promise<OwnReviewSummary> {
+  const buyer = await requireRole(buyerId, "buyer");
+  const existing = await reviewsRepository.findById(reviewId);
+  if (!existing || existing.buyerId.toHexString() !== buyerId) {
+    throw notFound("Review not found");
+  }
+
+  const previous = await reviewsRepository.updateOwnedById(reviewId, buyerId, input);
+  if (!previous) throw notFound("Review not found");
+
+  const nextRating = input.rating ?? previous.rating;
+  if (
+    previous.status === "visible" &&
+    previous.rating !== nextRating &&
+    !(await productsRepository.updateVisibleReviewRating(
+      toIdString(previous.productId),
+      previous.rating,
+      nextRating,
+    ))
+  ) {
+    throw notFound("Product not found");
+  }
+
+  const updated = await reviewsRepository.findById(reviewId);
+  if (!updated) throw notFound("Review not found");
+  const product = await productsRepository.findById(toIdString(updated.productId));
+  if (!product) throw notFound("Product not found");
+  return ownReviewSummary(updated, product, buyer.displayName || "Verified buyer");
+}
+
+export async function deleteReview(buyerId: string, reviewId: string): Promise<{ id: string }> {
+  await requireRole(buyerId, "buyer");
+  const existing = await reviewsRepository.findById(reviewId);
+  if (!existing || existing.buyerId.toHexString() !== buyerId) {
+    throw notFound("Review not found");
+  }
+
+  const deleted = await reviewsRepository.deleteOwnedById(reviewId, buyerId);
+  if (!deleted?._id) throw notFound("Review not found");
+
+  if (deleted.status === "visible") {
+    const updated = await productsRepository.removeVisibleReviewRating(
+      toIdString(deleted.productId),
+      deleted.rating,
+    );
+    if (!updated) throw notFound("Product not found");
+  }
+
+  return { id: toIdString(deleted._id) };
 }

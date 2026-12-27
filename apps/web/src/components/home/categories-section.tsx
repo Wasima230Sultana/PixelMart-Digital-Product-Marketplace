@@ -42,7 +42,7 @@ export function CategoriesSection() {
               <Link
                 key={category.id}
                 href={`/products?category=${encodeURIComponent(category.slug)}`}
-                className="group rounded-xl border border-white/10 bg-ink-900 p-5 transition-colors hover:border-brand-400/40"
+                className="group rounded-xl border border-white/10 bg-ink-900 p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-400/40"
               >
                 <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-400/10 text-brand-400">
                   <Icon className="h-5 w-5" />
@@ -53,7 +53,9 @@ export function CategoriesSection() {
                 <p className="mt-1 line-clamp-2 text-xs text-slate-400">
                   {category.description ?? "Browse digital products in this collection."}
                 </p>
-                <p className="mt-3 text-xs text-brand-400">{category.productCount} products</p>
+                <p className="mt-3 text-xs text-brand-400">
+                  {category.productCount} {category.productCount === 1 ? "product" : "products"}
+                </p>
               </Link>
             );
           })}

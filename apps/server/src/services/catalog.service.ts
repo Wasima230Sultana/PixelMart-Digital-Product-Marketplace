@@ -8,6 +8,7 @@ import {
   type CategorySummary,
   type CreatorSummary,
   type HighlightsResponse,
+  type OwnReviewSummary,
   type ProductDetail,
   type ProductListResponse,
   type ProductSummary,
@@ -183,11 +184,11 @@ export async function getHighlights(): Promise<HighlightsResponse> {
     productsRepository
       .findPublic(filter)
       .sort({ averageRating: -1, reviewCount: -1, createdAt: -1 })
-      .limit(8)
+      .limit(6)
       .toArray(),
     productsRepository
-      .findPublic(filter)
-      .sort({ salesCount: -1, createdAt: -1 })
+      .findPublic({ ...filter, salesCount: { $gt: 0 } })
+      .sort({ salesCount: -1, averageRating: -1, reviewCount: -1, createdAt: -1 })
       .limit(8)
       .toArray(),
   ]);
@@ -229,6 +230,7 @@ export async function getProductBySlug(slug: string, req?: Request): Promise<Pro
 
   let isOwned = false;
   let hasReviewed = false;
+  let myReview: OwnReviewSummary | undefined;
   if (req) {
     const user = await optionalAuthenticate(req);
     if (user?.role === "buyer") {
@@ -238,6 +240,20 @@ export async function getProductBySlug(slug: string, req?: Request): Promise<Pro
       ]);
       isOwned = Boolean(paidOrder);
       hasReviewed = Boolean(existingReview);
+      if (existingReview?._id) {
+        myReview = {
+          id: existingReview._id.toHexString(),
+          productId: product._id.toHexString(),
+          productTitle: product.title,
+          productSlug: product.slug,
+          buyerName: user.displayName || "Verified buyer",
+          rating: existingReview.rating,
+          ...(existingReview.title ? { title: existingReview.title } : {}),
+          body: existingReview.body,
+          createdAt: new Date(existingReview.createdAt).toISOString(),
+          status: existingReview.status,
+        };
+      }
     }
   }
 
@@ -249,6 +265,7 @@ export async function getProductBySlug(slug: string, req?: Request): Promise<Pro
     reviews: reviews.map((review) => toReview(review, reviewSenders, reviewedProductMap)),
     isOwned,
     hasReviewed,
+    ...(myReview ? { myReview } : {}),
   };
 }
 

@@ -59,7 +59,7 @@ export interface AdminCategoryView {
 
 export interface UploadTicket {
   fileKey: string;
-  uploadUrl: string;
+  uploadUrl: string | null;
   method: "PUT";
   expiresIn: number;
 }

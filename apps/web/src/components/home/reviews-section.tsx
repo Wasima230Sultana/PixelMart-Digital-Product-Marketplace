@@ -35,7 +35,7 @@ export function ReviewsSection() {
           {data.slice(0, 6).map((review) => (
             <article
               key={review.id}
-              className="flex flex-col rounded-xl border border-white/10 bg-ink-900 p-5"
+              className="flex flex-col rounded-xl border border-white/10 bg-ink-900 p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-400/30"
             >
               <Quote className="h-5 w-5 text-brand-400/60" />
               <p className="mt-3 line-clamp-4 flex-1 text-sm leading-relaxed text-slate-300">
@@ -44,13 +44,17 @@ export function ReviewsSection() {
               <div className="mt-4 flex items-center justify-between border-t border-white/5 pt-3">
                 <div className="min-w-0">
                   <p className="truncate text-xs font-medium text-white">{review.buyerName}</p>
-                  {review.productSlug && (
+                  {review.productSlug ? (
                     <Link
                       href={`/products/${review.productSlug}`}
                       className="block truncate text-xs text-brand-400 hover:underline"
                     >
-                      {review.productTitle}
+                      {review.productTitle ?? "View product"}
                     </Link>
+                  ) : (
+                    <p className="truncate text-xs text-brand-400">
+                      {review.productTitle ?? "Product unavailable"}
+                    </p>
                   )}
                 </div>
                 <Rating value={review.rating} />

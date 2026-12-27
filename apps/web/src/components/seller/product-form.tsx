@@ -88,12 +88,6 @@ export function ProductForm({ productId }: { productId?: string }) {
       mimeType,
       sizeBytes: selected.size,
     });
-    const response = await fetch(ticket.uploadUrl, {
-      method: "PUT",
-      headers: { "Content-Type": mimeType },
-      body: selected,
-    });
-    if (!response.ok) throw new Error("The file upload failed. Please try again.");
     return {
       fileKey: ticket.fileKey,
       fileName: selected.name,
@@ -283,7 +277,7 @@ export function ProductForm({ productId }: { productId?: string }) {
               <p className="text-xs text-slate-500">
                 {currentAsset
                   ? `Current file: ${currentAsset}. Choose a new file only to replace it.`
-                  : "Stored privately. Up to 100 MiB."}
+                  : "File details are saved with the product. Actual file delivery storage is not configured, so the file itself will not be uploaded."}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">

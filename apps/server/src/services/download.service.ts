@@ -1,34 +1,32 @@
-import { loadEnv } from "../config/env.js";
 import { forbidden, notFound } from "../lib/errors.js";
-import { assertDigitalFileStorageEnabled, getStorage } from "../lib/storage.js";import { ordersRepository } from "../repositories/orders.repository.js";
+import { ordersRepository } from "../repositories/orders.repository.js";
 import { productsRepository } from "../repositories/products.repository.js";
 
 export interface DownloadTicket {
-  url: string;
+  url: string | null;
   expiresIn: number;
+  message: string;
 }
 
 /**
  * Entitlement comes only from a paid order — never from the current role.
- * The same check is repeated by the local download endpoint before streaming.
+ * File delivery is not configured, so authorized buyers receive a clear status
+ * message instead of a storage URL.
  */
 
 export async function issueDownloadTicket(
   buyerId: string,
   productId: string,
 ): Promise<DownloadTicket> {
-  assertDigitalFileStorageEnabled();
-
   const product = await productsRepository.findById(productId);
   if (!product || !product._id) throw notFound("Product not found");
   if (!(await ordersRepository.hasPaidOrder(buyerId, productId))) {
     throw forbidden("You need to purchase this product to download it");
   }
-
-  const expiresIn = loadEnv().SIGNED_URL_TTL_SECONDS;
-  const url = await getStorage().signer.signGet(product.digitalAsset.fileKey, expiresIn, {
-    buyerId,
-    productId,
-  });
-  return { url, expiresIn };
+  return {
+    url: null,
+    expiresIn: 0,
+    message:
+      "This digital file is currently unavailable for download. The seller must add file delivery storage before it can be downloaded.",
+  };
 }

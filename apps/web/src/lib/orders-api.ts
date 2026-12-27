@@ -46,14 +46,16 @@ export async function redirectToStripeCheckout(checkout: CheckoutResponse): Prom
   }
 }
 
-export async function downloadPurchasedProduct(productId: string): Promise<void> {
-  const ticket = await apiGet<{ url: string; expiresIn: number }>(
+export async function downloadPurchasedProduct(productId: string): Promise<string> {
+  const ticket = await apiGet<{ url: string | null; expiresIn: number; message: string }>(
     `/api/products/${encodeURIComponent(productId)}/download`,
   );
+  if (!ticket.url) return ticket.message;
   const link = document.createElement("a");
   link.href = ticket.url;
   link.rel = "noopener noreferrer";
   link.click();
+  return "";
 }
 
 export const orderApi = {
