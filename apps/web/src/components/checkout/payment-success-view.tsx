@@ -67,14 +67,26 @@ export function PaymentSuccessView({ sessionId }: { sessionId: string }) {
 
   return (
     <PaymentStatusView
-      variant="success"
-      title="Your purchase is ready"
-      description="Payment was verified and your private download links are now unlocked."
+      variant={result?.status === "paid" ? "success" : loading ? "pending" : "failed"}
+      title={
+        result?.status === "paid"
+          ? "Your purchase is ready"
+          : loading
+            ? "Verifying your payment"
+            : "Payment could not be confirmed"
+      }
+      description={
+        result?.status === "paid"
+          ? "Payment was verified and your private download links are now unlocked."
+          : loading
+            ? "Please wait while we confirm your payment. Download access stays locked until verification is complete."
+            : "We could not verify this payment, so no download access was granted. Check your purchases or return to your cart."
+      }
       loading={loading}
       error={error}
-      onRetry={retry}
+      onRetry={sessionId ? retry : undefined}
       order={result?.status === "paid" ? result.order : null}
-      showDownload
+      showDownload={result?.status === "paid"}
     />
   );
 }

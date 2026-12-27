@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { RoleGate } from "@/components/management/role-gate";
 import { ErrorPanel, LoadingPanel } from "@/components/ui/state-panel";
 import { useAsyncData } from "@/hooks/use-async-data";
+import { useRole } from "@/hooks/use-role";
 import { dashboardApi } from "@/lib/dashboard-api";
 import { dashboardQuery, type DashboardFilters } from "@/lib/dashboard-filters";
 import { DashboardCharts } from "./dashboard-charts";
@@ -163,19 +164,36 @@ function DashboardContent({
   );
 }
 
-/** Role gate is a convenience only; every dashboard API enforces role + ownership on the server. */
+const ALL_ROLES: readonly Role[] = ["buyer", "seller", "admin"];
+
+/**
+ * Role gate is a convenience only; every dashboard API enforces role + ownership
+ * on the server. Omit `role` to render the signed-in user's own live role dashboard
+ * (used by `/me/dashboard`, which is reachable from the shared account layout).
+ */
 export function DashboardView({
   role,
   pathname,
   initial,
 }: {
-  role: Role;
+  role?: Role;
   pathname: string;
   initial: DashboardFilters;
 }) {
+  const { role: liveRole } = useRole();
+  const activeRole = role ?? liveRole;
+
+  if (!activeRole) {
+    return (
+      <RoleGate allow={ALL_ROLES}>
+        <DashboardContent role="buyer" pathname={pathname} initial={initial} />
+      </RoleGate>
+    );
+  }
+
   return (
-    <RoleGate allow={[role]}>
-      <DashboardContent role={role} pathname={pathname} initial={initial} />
+    <RoleGate allow={[activeRole]}>
+      <DashboardContent role={activeRole} pathname={pathname} initial={initial} />
     </RoleGate>
   );
 }
