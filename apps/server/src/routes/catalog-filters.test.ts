@@ -149,6 +149,12 @@ describe("public product filtering, sorting and pagination", () => {
   const slugs = (response: request.Response): string[] =>
     (response.body.data.items as Array<{ slug: string }>).map((item) => item.slug);
 
+  it("confirms the backend is connected at the root", async () => {
+    const response = await request(app).get("/").expect(200);
+
+    expect(response.text).toBe("Backend connected");
+  });
+
   it("combines text, category, price, rating and file-type filters", async () => {
     const response = await request(app)
       .get(
