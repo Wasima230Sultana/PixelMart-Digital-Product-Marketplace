@@ -39,9 +39,8 @@ Paste the result into `BETTER_AUTH_SECRET`. Minimum required values to boot the 
 - `MONGODB_URI` — e.g. `mongodb://127.0.0.1:27017` or an Atlas connection string
 - `MONGODB_DB` — e.g. `pixelmart`
 - `BETTER_AUTH_SECRET` — the 32-byte hex value generated above
-- `BETTER_AUTH_URL` — `http://localhost:4000` locally
-- `APP_URL` — `http://localhost:3000` locally
-- `CORS_ORIGIN` — `http://localhost:3000` locally
+- `APP_URL`, `BETTER_AUTH_URL`, `PUBLIC_API_URL`, and `CORS_ORIGIN` — `http://localhost:3000` locally (the web origin)
+- `API_UPSTREAM_URL` — `http://localhost:4000` locally (the server-only Express target for the Next.js proxy)
 
 > `.env` is git-ignored. Never commit real secrets, and never put a secret in a `NEXT_PUBLIC_` variable.
 
@@ -50,7 +49,7 @@ Private digital files use `STORAGE_PROVIDER=local` and `LOCAL_STORAGE_DIR=.stora
 ### Google sign-in (optional but enabled)
 
 1. In Google Cloud Console, create an OAuth 2.0 Client ID of type **Web application**.
-2. Add this **Authorized redirect URI** exactly: `http://localhost:4000/api/auth/callback/google` (use your real `BETTER_AUTH_URL` in production).
+2. Add this **Authorized redirect URI** exactly: `http://localhost:3000/api/auth/callback/google` (use your real web origin in production; Better Auth is exposed through the Next.js proxy).
 3. Put the client ID and secret in `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` in `.env`. These are **server-only** secrets; never prefix them with `NEXT_PUBLIC_`.
 4. The button appears on `/login` and `/register` by default. Set `NEXT_PUBLIC_GOOGLE_ENABLED=false` to hide it. Restart the API after changing Google credentials — provider registration happens at startup.
 5. A Google sign-in creates the same buyer record in `users` as email registration. No Google account can become an admin through this flow.

@@ -53,8 +53,8 @@
 
 - `assertProductionConfig()` runs at API startup: requires `MONGODB_URI`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, and `LOCAL_STORAGE_DIR` (or R2 credentials if `STORAGE_PROVIDER=r2`); requires HTTPS for non-local public URLs.
 - `CORS_ORIGIN` is a comma-separated list of explicit `http(s)` origins; wildcards are rejected when `credentials: true`. `trustedOrigins` in Better Auth is derived from the same list plus `APP_URL`.
-- `COOKIE_CROSS_SITE=true` sets `SameSite=None; Secure` cookies when web and API live on different top-level domains. `APP_URL` must match the JWT audience; `BETTER_AUTH_URL` must match the JWT issuer and be reachable for JWKS.
-- `NEXT_PUBLIC_API_URL` is public build-time config and must equal the browser-reachable API origin (`PUBLIC_API_URL`). No secret uses the `NEXT_PUBLIC_` prefix.
+- The browser uses the same-origin Next.js `/api/*` proxy, so auth cookies remain first-party and `COOKIE_CROSS_SITE` stays `false`. `APP_URL` is the web origin/JWT audience; `BETTER_AUTH_URL` is the same web origin/JWT issuer and serves Better Auth and JWKS through the proxy.
+- `API_UPSTREAM_URL` is server-only and points Next.js to Express. `PUBLIC_API_URL` is the web origin used for signed links through the proxy. No secret uses the `NEXT_PUBLIC_` prefix.
 
 ## Threat mitigations
 

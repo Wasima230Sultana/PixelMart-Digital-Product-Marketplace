@@ -1,7 +1,5 @@
 import { clearAccessToken, getAccessToken } from "./auth-client";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
-
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -28,7 +26,7 @@ async function apiRequest<T>(
   if (token) headers.set("Authorization", `Bearer ${token}`);
   if (body !== undefined) headers.set("Content-Type", "application/json");
 
-  const response = await fetch(`${API_URL}${path}`, {
+  const response = await fetch(path, {
     method,
     credentials: "include",
     cache: "no-store",
@@ -55,9 +53,10 @@ async function apiRequest<T>(
       payload.error?.code,
     );
   }
-if (payload.data === undefined) {
-  throw new ApiError("The server returned no data");
-}  return payload.data;
+  if (payload.data === undefined) {
+    throw new ApiError("The server returned no data");
+  }
+  return payload.data;
 }
 
 export const apiGet = <T>(path: string): Promise<T> => apiRequest<T>(path);
@@ -78,7 +77,7 @@ export async function apiUpload<T>(
     headers.set("Authorization", `Bearer ${token}`);
   }
 
-  const response = await fetch(`${API_URL}${path}`, {
+  const response = await fetch(path, {
     method: "POST",
     credentials: "include",
     cache: "no-store",
@@ -134,7 +133,7 @@ export const apiDelete = <T>(path: string): Promise<T> => apiRequest<T>(path, { 
 //     headers.set("Authorization", `Bearer ${token}`);
 //   }
 
-//   const response = await fetch(`${API_URL}${path}`, {
+//   const response = await fetch(path, {
 //     method: "POST",
 //     credentials: "include",
 //     cache: "no-store",

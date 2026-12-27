@@ -22,6 +22,8 @@ packages/shared
 
 `packages/shared` is imported by both apps. Only the server holds secrets and talks to MongoDB, Stripe, Gemini, and (optionally) Cloudinary/R2.
 
+The browser sends API and Better Auth requests to the website origin. Next.js rewrites `/api/*` and `/health` to Express using the server-only `API_UPSTREAM_URL`, keeping the session cookie first-party on mobile browsers.
+
 ## Request flow (protected route)
 
 ```
@@ -61,6 +63,7 @@ Private local files live in `LOCAL_STORAGE_DIR` (a persistent volume in producti
 ## Key integration choices
 
 - **Better Auth in Express** with MongoDB adapter and a `databaseHooks.user.create.after` hook that creates the app `users` doc with `role: buyer`.
+- **Same-origin API proxy:** browser requests stay on the Next.js origin and are rewritten to Express; `BETTER_AUTH_URL`, `APP_URL`, and `PUBLIC_API_URL` use the web origin.
 - **JWT/JWKS** enabled through Better Auth's JWT plugin; Express verifies RS256 tokens against JWKS and re-reads role/status from MongoDB.
 - **Stripe Checkout, no webhook:** success return calls `POST /api/orders/verify`; Express retrieves the Checkout Session with the secret key, checks paid/amount/currency/ownership and performs an atomic `pending_payment → paid` transition. Unique indexes prevent duplicate fulfillment.
 - **Gemini** called server-side for recommendations and the general AI assistant; catalog data only, validated product IDs, grounded fallback responses, no browser API key.
