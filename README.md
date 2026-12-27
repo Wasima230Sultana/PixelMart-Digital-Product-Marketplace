@@ -45,7 +45,8 @@ Fill in real values in `.env` before starting the server. **Never commit `.env`.
 | -------------------------------------------------------------- | ------------------------------------------- |
 | `MONGODB_URI`, `MONGODB_DB`                                    | MongoDB connection and database name        |
 | `BETTER_AUTH_SECRET`                                           | ≥32-byte random secret (JWKS/signing)       |
-| `BETTER_AUTH_URL`, `APP_URL`, `CORS_ORIGIN`                    | API origin, web origin, allowed CORS origin |
+| `APP_URL`, `BETTER_AUTH_URL`, `PUBLIC_API_URL`, `CORS_ORIGIN` | Web origin used by auth, proxy links, and allowed CORS origin |
+| `API_UPSTREAM_URL`                                             | Server-only Express target for the Next.js `/api` proxy |
 | `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`      | Stripe Checkout (USD, test keys locally)    |
 | `STRIPE_SUCCESS_URL`, `STRIPE_CANCEL_URL`, `STRIPE_FAILED_URL` | Checkout return URLs                        |
 
@@ -163,7 +164,7 @@ npm run start --workspace apps/server   # API (terminal 1)
 npm start --workspace apps/web          # Next.js client (terminal 2)
 ```
 
-For hosting, deploy the Express API directly with Node.js (Railway / Render) from the repository root using Build Command `npm ci` and Start Command `npm run start --workspace apps/server`, and deploy `apps/web` separately (e.g. Vercel with `Root Directory: apps/web` and `NEXT_PUBLIC_API_URL=https://<backend-domain>` set before building). Use HTTPS on all public origins, set `COOKIE_CROSS_SITE=true` for cross-domain cookies, ensure `APP_URL` equals the JWT audience and `BETTER_AUTH_URL` equals the issuer, and run `npm run seed:admin` once against the production database. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the full variable table and post-deploy checklist.
+For hosting, deploy the Express API directly with Node.js (Railway / Render) from the repository root using Build Command `npm ci` and Start Command `npm run start --workspace apps/server`, and deploy `apps/web` separately (e.g. Vercel with `Root Directory: apps/web` and server-only `API_UPSTREAM_URL=https://<backend-domain>`). The browser calls the website origin; Next.js proxies `/api/*` to Express so auth cookies stay first-party. Set `APP_URL`, `BETTER_AUTH_URL`, `PUBLIC_API_URL`, and `CORS_ORIGIN` to the website origin, keep `COOKIE_CROSS_SITE=false`, and set Google's authorized redirect URI to `https://<web-domain>/api/auth/callback/google`. Run `npm run seed:admin` once against the production database. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the full variable table and post-deploy checklist.
 
 ## Verification status
 

@@ -1,6 +1,6 @@
 # API Documentation — PixelMart
 
-Base URL: `http://localhost:4000/api`. Health check: `GET /health`.
+The browser uses the web origin's `/api` base URL; Next.js rewrites these requests to Express. For local direct API testing, use `http://localhost:4000/api`. Health check: `GET /health` (proxied through the web origin).
 
 ## Conventions
 

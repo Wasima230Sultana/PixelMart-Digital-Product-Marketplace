@@ -1,10 +1,8 @@
 import { ApiError } from "./api";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
-
 /** Read-only fetch for public endpoints — no token or cookie needed. */
 export async function publicGet<T>(path: string): Promise<T> {
-  const response = await fetch(`${API_URL}${path}`, {
+  const response = await fetch(path, {
     // Cookies are optional: a signed-in buyer gets a correct `isOwned` flag.
     credentials: "include",
     cache: "no-store",
