@@ -2,7 +2,7 @@ import { ApiError } from "./api";
 
 /** Read-only fetch for public endpoints — no token or cookie needed. */
 export async function publicGet<T>(path: string): Promise<T> {
-  const response = await fetch(`/api${path}`, {
+  const response = await fetch(path, {
     // Cookies are optional: a signed-in buyer gets a correct `isOwned` flag.
     credentials: "include",
     cache: "no-store",

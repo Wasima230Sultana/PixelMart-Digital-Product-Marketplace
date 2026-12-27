@@ -26,7 +26,8 @@ async function apiRequest<T>(
   if (token) headers.set("Authorization", `Bearer ${token}`);
   if (body !== undefined) headers.set("Content-Type", "application/json");
 
-  const response = await fetch(`/api${path}`, {
+  // Callers pass same-origin paths starting with `/api` (proxied by Next.js).
+  const response = await fetch(path, {
     method,
     credentials: "include",
     cache: "no-store",
@@ -77,7 +78,7 @@ export async function apiUpload<T>(
     headers.set("Authorization", `Bearer ${token}`);
   }
 
-  const response = await fetch(`/api${path}`, {
+  const response = await fetch(path, {
     method: "POST",
     credentials: "include",
     cache: "no-store",
