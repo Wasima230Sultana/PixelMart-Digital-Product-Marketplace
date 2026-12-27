@@ -1,6 +1,6 @@
 import { PaymentSuccessView } from "@/components/checkout/payment-success-view";
 
-export const metadata = { title: "Payment confirmed — PixelMart" };
+export const metadata = { title: "Payment status — PixelMart" };
 
 export default async function CheckoutSuccessPage({
   searchParams,

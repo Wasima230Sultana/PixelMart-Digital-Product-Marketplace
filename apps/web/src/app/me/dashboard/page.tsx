@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { DashboardView } from "@/components/dashboard/dashboard-view";
 import { parseDashboardFilters } from "@/lib/dashboard-filters";
 
-export const metadata: Metadata = { title: "Buyer dashboard — PixelMart" };
+export const metadata: Metadata = { title: "My dashboard — PixelMart" };
 
-export default async function BuyerDashboardPage({
+/** Shared dashboard for any signed-in role; DashboardView resolves the live role. */
+export default async function MyDashboardPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -12,9 +13,8 @@ export default async function BuyerDashboardPage({
   const params = await searchParams;
   return (
     <DashboardView
-      role="buyer"
       pathname="/me/dashboard"
-      initial={parseDashboardFilters(params, ["orders", "reviews"])}
+      initial={parseDashboardFilters(params, ["orders", "products", "reviews", "users"])}
     />
   );
 }

@@ -20,10 +20,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ErrorPanel } from "@/components/ui/state-panel";
 
-type Variant = "success" | "failed" | "cancel";
+type Variant = "success" | "pending" | "failed" | "cancel";
 
 const COPY: Record<Variant, { icon: typeof CheckCircle2; color: string; eyebrow: string }> = {
   success: { icon: CheckCircle2, color: "text-emerald-400", eyebrow: "Payment confirmed" },
+  pending: { icon: AlertCircle, color: "text-brand-400", eyebrow: "Payment verification" },
   failed: { icon: XCircle, color: "text-red-400", eyebrow: "Payment not completed" },
   cancel: { icon: AlertCircle, color: "text-amber-400", eyebrow: "Checkout cancelled" },
 };
