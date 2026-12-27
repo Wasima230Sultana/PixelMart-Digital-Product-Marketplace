@@ -39,8 +39,9 @@ Paste the result into `BETTER_AUTH_SECRET`. Minimum required values to boot the 
 - `MONGODB_URI` — e.g. `mongodb://127.0.0.1:27017` or an Atlas connection string
 - `MONGODB_DB` — e.g. `pixelmart`
 - `BETTER_AUTH_SECRET` — the 32-byte hex value generated above
-- `BETTER_AUTH_URL` — `http://localhost:4000` locally
+- `BETTER_AUTH_URL` — `http://localhost:3000` locally (the **web origin**, served through the Next.js `/api` proxy)
 - `APP_URL` — `http://localhost:3000` locally
+- `API_UPSTREAM_URL` — `http://localhost:4000` locally (server-only Express target for the `/api` proxy)
 - `CORS_ORIGIN` — `http://localhost:3000` locally
 
 > `.env` is git-ignored. Never commit real secrets, and never put a secret in a `NEXT_PUBLIC_` variable.
@@ -50,7 +51,7 @@ Private digital files use `STORAGE_PROVIDER=local` and `LOCAL_STORAGE_DIR=.stora
 ### Google sign-in (optional but enabled)
 
 1. In Google Cloud Console, create an OAuth 2.0 Client ID of type **Web application**.
-2. Add this **Authorized redirect URI** exactly: `http://localhost:4000/api/auth/callback/google` (use your real `BETTER_AUTH_URL` in production).
+2. Add this **Authorized redirect URI** exactly: `http://localhost:3000/api/auth/callback/google` (use your real `BETTER_AUTH_URL` / web origin in production — it is proxied to Express by Next.js).
 3. Put the client ID and secret in `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` in `.env`. These are **server-only** secrets; never prefix them with `NEXT_PUBLIC_`.
 4. The button appears on `/login` and `/register` by default. Set `NEXT_PUBLIC_GOOGLE_ENABLED=false` to hide it. Restart the API after changing Google credentials — provider registration happens at startup.
 5. A Google sign-in creates the same buyer record in `users` as email registration. No Google account can become an admin through this flow.
@@ -139,4 +140,4 @@ npm run start --workspace apps/server
 
 ## 9. Current scope
 
-Foundation, auth, storefront, seller/admin management, cart/checkout, role-scoped dashboards and AI recommendations are done: workspace/tooling, documentation, the six-collection data model, repositories, Better Auth with RS256 JWKS, Google sign-in, role/ownership middleware, `/me`, the auth UI, the health endpoint, the manual admin seed, public catalog APIs, the responsive storefront, seller product CRUD and private uploads, admin moderation, Stripe Checkout with verified fulfillment, buyer/seller/admin dashboards driven by MongoDB aggregations, and server-only Gemini recommendations with MongoDB ID validation and a bestseller fallback. Review creation/moderation, hardening and deployment are **not implemented yet** and arrive in later phases.
+All core features are implemented: workspace/tooling, documentation, the six-collection data model, repositories, Better Auth with RS256 JWKS, Google sign-in, role/ownership middleware, `/me` profile and avatar uploads, auth UI, health endpoint, manual admin seed, public catalog APIs, the responsive storefront with dark/light theme, seller product CRUD, admin moderation, verified review CRUD, Stripe Checkout with verified fulfillment, buyer/seller/admin dashboards driven by MongoDB aggregations, server-only Gemini chat and recommendations, and a same-origin `/api` proxy so sign-in cookies are first-party on mobile browsers. Digital file upload/download is **metadata-only** until persistent private storage is configured; external hosting is not deployed from this environment.

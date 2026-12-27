@@ -1,12 +1,11 @@
 import { createAuthClient } from "better-auth/react";
 
 /**
- * The browser talks to Better Auth mounted inside the Express server.
- * Cookies are httpOnly, so `credentials: include` is required for cross-port
- * requests (localhost:3000 -> localhost:4000).
+ * The browser talks to Better Auth on the SAME origin (`/api/auth`).
+ * Next.js proxies `/api/*` to the Express API, so the httpOnly session cookie
+ * is first-party and works in mobile browsers that block third-party cookies.
  */
 export const authClient = createAuthClient({
-  baseURL: process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000",
   fetchOptions: { credentials: "include" },
 });
 
@@ -29,8 +28,6 @@ export function notifyProfileUpdated(profile: ProfileUpdate): void {
   );
 }
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
-
 let cachedToken: string | undefined;
 let inFlight: Promise<string | undefined> | undefined;
 
@@ -47,7 +44,7 @@ export function getAccessToken(forceRefresh = false): Promise<string | undefined
 
   inFlight = (async (): Promise<string | undefined> => {
     try {
-      const response = await fetch(`${API_URL}/api/auth/token`, {
+      const response = await fetch("/api/auth/token", {
         credentials: "include",
         cache: "no-store",
       });
